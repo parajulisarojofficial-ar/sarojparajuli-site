@@ -15,7 +15,7 @@
     "web-audio",
     "accessibility"
   ],
-  "author": "Saroj Parajuli <sarojparajuli.personal@outlook.com>",
+  "author": "Saroj Parajuli <contact@sarojparajuli.com.np>",
   "license": "MIT",
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",

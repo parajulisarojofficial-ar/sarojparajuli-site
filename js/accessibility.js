@@ -31,7 +31,7 @@
     },
 
     /**
-     * Show brief toast notification
+     * Show brief toast notification (XSS-safe textContent)
      */
     showToast: function(message) {
       const container = document.getElementById("toastContainer");
@@ -39,14 +39,24 @@
 
       const toast = document.createElement("div");
       toast.className = "toast-item";
-      toast.innerHTML = `<span>✦</span><span>${message}</span>`;
+      toast.setAttribute("role", "status");
+
+      const indicator = document.createElement("span");
+      indicator.className = "w-2 h-2 rounded-full bg-sky-400 shrink-0";
+      indicator.setAttribute("aria-hidden", "true");
+
+      const textEl = document.createElement("span");
+      textEl.textContent = String(message || "");
+
+      toast.appendChild(indicator);
+      toast.appendChild(textEl);
       container.appendChild(toast);
 
       setTimeout(() => {
         toast.style.opacity = "0";
-        toast.style.transform = "translateX(40px)";
-        toast.style.transition = "all 0.3s ease";
-        setTimeout(() => toast.remove(), 300);
+        toast.style.transform = "translateX(24px)";
+        toast.style.transition = "all 0.25s ease";
+        setTimeout(() => toast.remove(), 260);
       }, 3500);
     },
 

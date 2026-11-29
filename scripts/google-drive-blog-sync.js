@@ -24,8 +24,8 @@ const SYNC_CONFIG = {
   // Your live production website sync endpoint
   WEBHOOK_URL: "https://sarojparajuli.com.np/api/sync-blog",
   
-  // Secret authentication key (matches ADMIN_SECRET_KEY)
-  SYNC_SECRET_KEY: "saroj_cms_pass_2026",
+  // Secret authentication key: set SYNC_SECRET_KEY in Apps Script Project Settings -> Script Properties
+  SYNC_SECRET_KEY: PropertiesService.getScriptProperties().getProperty("SYNC_SECRET_KEY") || "",
   
   // Default category for personal posts
   DEFAULT_CATEGORY: "Personal"

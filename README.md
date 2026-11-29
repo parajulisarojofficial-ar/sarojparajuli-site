@@ -3,7 +3,7 @@
 **Author:** Saroj Parajuli  
 **Major:** B.Sc. Statistics, Tri-Chandra Multiple Campus (Tribhuvan University), Kathmandu, Nepal  
 **Domain:** [sarojparajuli.com.np](https://sarojparajuli.com.np)  
-**Email:** sarojparajuli.personal@outlook.com  
+**Email:** contact@sarojparajuli.com.np  
 
 ---
 
@@ -86,7 +86,7 @@ In `supabase/schema_and_seed.sql`:
 ## ⚙️ Secure CMS Studio (`admin.html`)
 
 A dedicated administrative interface is provided at `admin.html` (or route `/admin`):
-- **Access Protection:** Requires the Master Passkey (`saroj_cms_pass_2026`, configurable in `.env` and `js/config.js`).
+- **Access Protection:** Requires the `ADMIN_SECRET_KEY` environment variable configured in Vercel and your local `.env` file (transmitted strictly via the `x-admin-key` HTTP header).
 - **Capabilities:**
   - **Profile & Bio:** Edit your badge, headline, subheadline, living journal paragraphs, and skills.
   - **Stories & Blogs:** Create new dispatches, travel vlogs, or essays, and delete old posts.

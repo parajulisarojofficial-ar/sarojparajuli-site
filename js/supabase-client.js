@@ -22,14 +22,8 @@
         return null;
       }
 
-      // Check for user-saved custom config or use default
-      let customConfig = null;
-      try {
-        customConfig = JSON.parse(localStorage.getItem(cfg.STORAGE_KEY_SB_CONFIG) || "null");
-      } catch (e) {}
-
-      const activeUrl = (customConfig && customConfig.url) ? customConfig.url : cfg.SUPABASE_URL;
-      const activeKey = (customConfig && customConfig.key) ? customConfig.key : cfg.SUPABASE_KEY;
+      const activeUrl = cfg.SUPABASE_URL;
+      const activeKey = cfg.SUPABASE_KEY;
 
       try {
         sbClient = window.supabase.createClient(activeUrl.trim(), activeKey.trim());
@@ -265,7 +259,7 @@
         return { success: false, message: "Saved locally only. Admin key required for Supabase sync." };
       }
 
-      // 2. Route via secure server backend endpoint
+      // 2. Route via secure server backend endpoint (secret sent via header only)
       try {
         const response = await fetch(cfg.API_ENDPOINTS.content, {
           method: "POST",
@@ -273,10 +267,10 @@
             "Content-Type": "application/json",
             "x-admin-key": adminKey
           },
-          body: JSON.stringify({ payload, adminKey })
+          body: JSON.stringify({ payload })
         });
         if (response.ok) {
-          return { success: true, message: "Saved to Supabase via secure backend!" };
+          return { success: true, message: "Saved to Supabase via secure backend." };
         } else {
           const errData = await response.json().catch(() => ({}));
           return { success: false, message: errData.error || "Server rejected update (Unauthorized)." };
@@ -287,9 +281,33 @@
     },
 
     /**
+     * Mask private email/phone patterns in public guestbook display
+     */
+    sanitizePublicContact: function(contact) {
+      if (!contact || typeof contact !== "string") return null;
+      const trimmed = contact.trim();
+      if (!trimmed) return null;
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return null;
+      if (/^\+?\d[\d\s().-]{6,}$/.test(trimmed)) return null;
+      return trimmed;
+    },
+
+    /**
      * Fetch approved guestbook messages
      */
-    fetchGuestbook: async function() {
+    fetchGuestbook: async function(adminKey) {
+      // 1. Prefer server API (handles PII masking for public & full view for admin)
+      try {
+        const headers = {};
+        if (adminKey) headers["x-admin-key"] = adminKey;
+        const res = await fetch(cfg.API_ENDPOINTS.guestbook, { headers });
+        if (res.ok) {
+          const body = await res.json();
+          if (Array.isArray(body.messages)) return body.messages;
+        }
+      } catch (e) {}
+
+      // 2. Fallback: direct Supabase read (still masks email/phone on public display)
       if (sbClient) {
         try {
           const { data, error } = await sbClient
@@ -299,21 +317,15 @@
             .limit(50);
 
           if (!error && Array.isArray(data)) {
-            return data;
+            return data.map(row => ({
+              ...row,
+              sender_contact: adminKey ? row.sender_contact : this.sanitizePublicContact(row.sender_contact)
+            }));
           }
         } catch (e) {
           console.warn("Guestbook fetch error:", e);
         }
       }
-
-      // Fallback: try backend API
-      try {
-        const res = await fetch(cfg.API_ENDPOINTS.guestbook);
-        if (res.ok) {
-          const body = await res.json();
-          if (body.messages) return body.messages;
-        }
-      } catch (e) {}
 
       return [];
     },
@@ -401,7 +413,7 @@
             "Content-Type": "application/json",
             "x-admin-key": adminKey
           },
-          body: JSON.stringify({ id, adminKey })
+          body: JSON.stringify({ id })
         });
         return res.ok;
       } catch (e) {

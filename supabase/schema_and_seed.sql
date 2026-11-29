@@ -65,14 +65,11 @@ create policy "Visitors can insert guestbook_messages"
   for insert
   with check (
     length(trim(sender_name)) >= 1 and length(trim(sender_name)) <= 100
+    and (sender_contact is null or length(sender_contact) <= 100)
     and length(trim(message)) >= 2 and length(trim(message)) <= 2000
   );
 
 -- C. Public can view approved guestbook messages
-    and length(trim(message)) > 0
-  );
-
--- D. Public can view approved guestbook messages
 create policy "Public can read guestbook_messages"
   on public.guestbook_messages
   for select

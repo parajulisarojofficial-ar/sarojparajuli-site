@@ -1,21 +1,20 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" class="dark" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CMS Studio &amp; Supabase Hub | sarojparajuli.com.np</title>
-  <meta name="robots" content="noindex, nofollow">
+  <title>CMS Studio | sarojparajuli.com.np</title>
+  <meta name="robots" content="noindex, nofollow, noarchive">
 
-  <!-- CDNs: Tailwind CSS, Supabase JS -->
+  <!-- CDNs: Tailwind CSS, Supabase JS & DOMPurify (SRI Verified) -->
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
-  <!-- DOMPurify for XSS Sanitization -->
-  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.9/dist/purify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" integrity="sha384-YieCqqg9gQufX7+5HcFvCEg/n3KUEdl8/Jb+A6J0npf1mB740VayvwKjTrtCeUoy" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.9/dist/purify.min.js" integrity="sha384-3HPB1XT51W3gGRxAmZ+qbZwRpRlFQL632y8x+adAqCr4Wp3TaWwCLSTAJJKbyWEK" crossorigin="anonymous"></script>
 
-  <!-- Google Fonts: Instrument Serif, Inter, JetBrains Mono -->
+  <!-- Google Fonts: Inter & JetBrains Mono (Unified Site Typography) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
   <script>
     tailwind.config = {
@@ -23,30 +22,21 @@
       theme: {
         extend: {
           fontFamily: {
-            serif: ['"Instrument Serif"', '"Cormorant Garamond"', 'Georgia', 'serif'],
-            sans: ['"Inter"', 'system-ui', 'sans-serif'],
+            sans: ['"Inter"', 'system-ui', '-apple-system', 'sans-serif'],
             mono: ['"JetBrains Mono"', 'monospace'],
           },
           colors: {
-            espresso: {
-              950: '#0e0c0b',
-              900: '#171412',
-              800: '#201b17',
-              700: '#2c2520',
+            midnight: {
+              950: '#04070d',
+              900: '#080c14',
+              800: '#0d1527',
+              700: '#111a30',
+              600: '#16223f',
             },
-            terracotta: {
-              400: '#e07a5f',
-              500: '#d96b43',
-              600: '#c05631',
-            },
-            sage: {
-              400: '#6b9080',
-              500: '#52796f',
-            },
-            parchment: {
-              50: '#fbf8f3',
-              100: '#f5efe6',
-              200: '#e8dec8',
+            sky: {
+              400: '#38bdf8',
+              500: '#0ea5e9',
+              600: '#0284c7',
             }
           }
         }
@@ -54,79 +44,86 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/main.css?v=20261129_ui1">
+  <link rel="stylesheet" href="css/main.css?v=20261129_pro2">
 </head>
-<body class="admin-studio bg-espresso-950 text-parchment-100 min-h-screen selection:bg-terracotta-500 selection:text-white">
+<body class="admin-studio bg-midnight-900 text-slate-100 min-h-screen font-sans antialiased selection:bg-sky-500 selection:text-white">
 
   <!-- Toast Container -->
-  <div id="toastContainer" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2.5 pointer-events-none"></div>
+  <div id="toastContainer" aria-live="polite" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2.5 pointer-events-none"></div>
 
   <!-- =========================================================================
-       1. SECURITY & AUTHENTICATION BARRIER
+       1. AUTHENTICATION GATE
        ========================================================================= -->
-  <div id="authBarrier" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-espresso-950/95 backdrop-blur-xl">
-    <div class="w-full max-w-md p-8 rounded-3xl bg-espresso-900 border border-white/15 shadow-2xl space-y-6">
+  <div id="authBarrier" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-midnight-950/95 backdrop-blur-xl">
+    <div class="w-full max-w-md p-8 rounded-2xl bg-midnight-800 border border-slate-800 shadow-2xl space-y-6">
       
-      <div class="text-center space-y-2">
-        <div class="w-12 h-12 mx-auto rounded-full bg-terracotta-500/20 border border-terracotta-400/50 flex items-center justify-center text-terracotta-400 text-xl font-mono">
-          🔒
+      <div class="text-center space-y-2.5">
+        <div class="w-12 h-12 mx-auto rounded-xl bg-sky-500/10 border border-sky-500/25 flex items-center justify-center text-sky-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
         </div>
-        <h2 class="font-serif text-3xl font-semibold text-parchment-50">CMS Studio Authentication</h2>
-        <p class="text-xs text-parchment-200/60">Restricted to Saroj Parajuli. Enter your Master Passkey to manage live site content.</p>
+        <h1 class="text-2xl font-bold text-slate-50 tracking-tight">CMS Studio Sign-In</h1>
+        <p class="text-xs text-slate-400 leading-relaxed">Restricted administrative workspace for sarojparajuli.com.np. Enter the master passkey to manage published content.</p>
       </div>
 
       <form id="adminLoginForm" class="space-y-4">
         <div>
-          <label for="adminPassInput" class="block font-mono text-xs text-parchment-200/70 mb-1">Admin Passkey</label>
-          <input type="password" id="adminPassInput" required placeholder="Enter your master passkey" class="w-full px-4 py-3 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none transition font-mono">
+          <label for="adminPassInput" class="block font-mono text-xs text-slate-300 mb-1.5">Admin Passkey</label>
+          <input type="password" id="adminPassInput" required autocomplete="current-password" placeholder="Enter master passkey" class="w-full px-4 py-3 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 placeholder:text-slate-500 text-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none transition font-mono">
         </div>
 
-        <button type="submit" class="btn-anim btn-shimmer w-full py-3 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white font-medium text-sm shadow-lg flex items-center justify-center gap-2">
+        <button type="submit" class="btn-anim btn-primary group w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm flex items-center justify-center gap-2">
           <span>Unlock CMS Studio</span>
-          <span>→</span>
+          <svg class="w-4 h-4 btn-icon-right" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
         </button>
       </form>
 
-      <div class="pt-4 border-t border-white/10 text-center">
-        <a href="index.html" class="font-mono text-xs text-terracotta-400 hover:underline">← Return to Public Website</a>
+      <div class="pt-4 border-t border-slate-800 text-center">
+        <a href="index.html" class="inline-flex items-center gap-1.5 font-mono text-xs text-slate-400 hover:text-sky-400 transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+          <span>Return to Public Website</span>
+        </a>
       </div>
 
     </div>
   </div>
 
   <!-- =========================================================================
-       2. SECURE ADMIN DASHBOARD
+       2. ADMIN DASHBOARD
        ========================================================================= -->
   <div id="adminDashboard" class="hidden min-h-screen flex flex-col">
     
     <!-- Top Navigation Header -->
-    <header class="sticky top-0 z-40 px-4 sm:px-8 py-3.5 glass-surface border-b">
+    <header class="sticky top-0 z-40 px-4 sm:px-8 py-3.5 bg-midnight-900/90 backdrop-blur-md border-b border-slate-800">
       <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
         
         <div class="flex items-center gap-3">
-          <div class="w-8 h-8 rounded-full bg-terracotta-500/20 border border-terracotta-400/40 flex items-center justify-center text-terracotta-400 font-serif font-bold text-sm">
-            ⚙
+          <div class="w-9 h-9 rounded-xl bg-sky-500/10 border border-sky-500/25 flex items-center justify-center text-sky-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+            </svg>
           </div>
           <div>
-            <div class="font-serif text-xl font-semibold text-parchment-50">Saroj Parajuli — CMS Studio</div>
-            <div class="font-mono text-[9px] uppercase tracking-widest text-parchment-200/50">LIVE SUPABASE CONTROL PANEL</div>
+            <div class="text-base font-bold text-slate-50 tracking-tight leading-tight">Saroj Parajuli — CMS Studio</div>
+            <div class="font-mono text-[10px] uppercase tracking-wider text-slate-400">Supabase Content &amp; Moderation Panel</div>
           </div>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2.5">
           <!-- Connection status -->
-          <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-espresso-900 border border-white/10 text-xs font-mono">
-            <span id="sbStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span id="sbStatusText" class="text-parchment-200/80">Supabase Connected</span>
+          <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-midnight-800 border border-slate-800 text-xs font-mono">
+            <span id="sbStatusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="sbStatusText" class="text-slate-300">Connected</span>
           </div>
 
-          <a href="index.html" target="_blank" class="btn-anim px-3.5 py-1.5 rounded-full bg-espresso-900 hover:bg-espresso-800 border border-white/10 text-xs font-medium text-parchment-100 flex items-center gap-1.5">
+          <a href="index.html" target="_blank" rel="noopener noreferrer" class="btn-anim btn-secondary px-3.5 py-1.5 rounded-lg bg-midnight-800 hover:bg-midnight-700 border border-slate-700/80 text-xs font-medium text-slate-200 flex items-center gap-1.5">
             <span>View Public Site</span>
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
           </a>
 
-          <button type="button" id="adminLogoutBtn" class="btn-anim px-3 py-1.5 rounded-full bg-red-900/30 hover:bg-red-900/60 border border-red-500/30 text-xs font-mono text-red-300">
-            Lock / Logout
+          <button type="button" id="adminLogoutBtn" class="btn-anim px-3.5 py-1.5 rounded-lg bg-red-950/50 hover:bg-red-900/60 border border-red-500/30 text-xs font-medium text-red-300">
+            Sign Out
           </button>
         </div>
 
@@ -134,16 +131,17 @@
     </header>
 
     <!-- Subtab Navigation Bar -->
-    <div class="border-b border-white/10 bg-espresso-900/70 px-4 sm:px-8 py-2.5 overflow-x-auto">
-      <div class="max-w-7xl mx-auto flex items-center gap-2 text-xs">
-        <button type="button" data-admin-tab="profile" class="btn-anim px-4 py-2 rounded-xl text-xs font-semibold bg-terracotta-500 text-white shadow">Profile &amp; Bio</button>
-        <button type="button" data-admin-tab="stories" class="btn-anim px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Stories &amp; Vlogs</button>
-        <button type="button" data-admin-tab="music" class="btn-anim px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Acoustic Music</button>
-        <button type="button" data-admin-tab="goals" class="btn-anim px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Goals Tracker</button>
-        <button type="button" data-admin-tab="portfolio" class="btn-anim px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Portfolio</button>
-        <button type="button" data-admin-tab="guestbook" class="btn-anim px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Guestbook Moderation</button>
-        <button type="button" data-admin-tab="supabase" class="btn-anim px-4 py-2 rounded-xl text-xs font-medium text-terracotta-400 hover:text-terracotta-300 flex items-center gap-1.5">
-          <span>⚡</span><span>Supabase Cloud Sync</span>
+    <div class="border-b border-slate-800 bg-midnight-800/60 px-4 sm:px-8 py-2.5 overflow-x-auto">
+      <div class="max-w-7xl mx-auto flex items-center gap-1.5 text-xs">
+        <button type="button" data-admin-tab="profile" class="btn-anim px-3.5 py-2 rounded-lg text-xs font-semibold bg-sky-600 text-white">Profile &amp; Bio</button>
+        <button type="button" data-admin-tab="stories" class="btn-anim px-3.5 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/60">Articles &amp; Stories</button>
+        <button type="button" data-admin-tab="music" class="btn-anim px-3.5 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/60">Music</button>
+        <button type="button" data-admin-tab="goals" class="btn-anim px-3.5 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/60">Milestones</button>
+        <button type="button" data-admin-tab="portfolio" class="btn-anim px-3.5 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/60">Portfolio</button>
+        <button type="button" data-admin-tab="guestbook" class="btn-anim px-3.5 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/60">Guestbook Moderation</button>
+        <button type="button" data-admin-tab="supabase" class="btn-anim px-3.5 py-2 rounded-lg text-xs font-medium text-sky-400 hover:text-sky-300 hover:bg-slate-800/60 flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+          <span>Database Sync</span>
         </button>
       </div>
     </div>
@@ -153,268 +151,265 @@
       
       <!-- TAB 1: PROFILE & BIO -->
       <section id="tabPanel-profile" class="admin-tab-panel space-y-6">
-        <div class="p-6 sm:p-8 rounded-3xl bg-espresso-900/90 border border-white/10 space-y-6">
-          <div class="space-y-1">
-            <h3 class="font-serif text-2xl font-semibold text-parchment-50">Profile &amp; Identity Settings</h3>
-            <p class="text-xs text-parchment-200/60">Update the core introduction, headline, and bio paragraphs shown on the homepage.</p>
+        <div class="p-6 sm:p-8 rounded-2xl bg-midnight-800 border border-slate-800 space-y-6">
+          <div class="space-y-1 border-b border-slate-800 pb-4">
+            <h2 class="text-xl font-bold text-slate-50">Profile &amp; Identity Settings</h2>
+            <p class="text-xs text-slate-400">Update headline metadata, biography copy, and connected social handles.</p>
           </div>
 
           <div class="space-y-4">
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Badge Text</label>
-              <input type="text" id="editProfileBadge" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="editProfileBadge" class="block font-mono text-xs text-slate-300 mb-1.5">Status Label</label>
+              <input type="text" id="editProfileBadge" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none">
             </div>
 
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Hero Headline</label>
-              <textarea id="editProfileHeadline" rows="2" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none"></textarea>
+              <label for="editProfileHeadline" class="block font-mono text-xs text-slate-300 mb-1.5">Hero Headline</label>
+              <textarea id="editProfileHeadline" rows="2" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"></textarea>
             </div>
 
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Hero Subheadline</label>
-              <textarea id="editProfileSubhead" rows="3" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none"></textarea>
+              <label for="editProfileSubhead" class="block font-mono text-xs text-slate-300 mb-1.5">Hero Subheadline</label>
+              <textarea id="editProfileSubhead" rows="2" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"></textarea>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="block font-mono text-xs text-parchment-200/70 mb-1">Bio Paragraph 1 (Living Platform)</label>
-                <textarea id="editProfileBio1" rows="5" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none"></textarea>
+                <label for="editProfileBio1" class="block font-mono text-xs text-slate-300 mb-1.5">Bio Paragraph 1</label>
+                <textarea id="editProfileBio1" rows="4" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"></textarea>
               </div>
 
               <div>
-                <label class="block font-mono text-xs text-parchment-200/70 mb-1">Bio Paragraph 2 (Accessibility &amp; Craft)</label>
-                <textarea id="editProfileBio2" rows="5" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none"></textarea>
+                <label for="editProfileBio2" class="block font-mono text-xs text-slate-300 mb-1.5">Bio Paragraph 2</label>
+                <textarea id="editProfileBio2" rows="4" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"></textarea>
               </div>
             </div>
 
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Core Craft &amp; Skills Line</label>
-              <input type="text" id="editProfileSkills" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="editProfileSkills" class="block font-mono text-xs text-slate-300 mb-1.5">Core Skills Summary</label>
+              <input type="text" id="editProfileSkills" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none">
             </div>
 
             <!-- Social Media & Contact URLs -->
-            <div class="pt-4 border-t border-white/10 space-y-3">
-              <span class="font-mono text-xs uppercase text-terracotta-400 font-semibold tracking-wider">Social Media &amp; Direct Messaging Links</span>
+            <div class="pt-4 border-t border-slate-800 space-y-3">
+              <span class="font-mono text-xs uppercase text-sky-400 font-semibold tracking-wider block">Social Profiles &amp; Contact URLs</span>
               <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                 <div>
-                  <label class="block font-mono text-[11px] text-parchment-200/70 mb-1">WhatsApp URL or Phone</label>
-                  <input type="text" id="editSocialWhatsApp" placeholder="https://wa.me/9779800000000" class="w-full px-3 py-2 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-xs focus:border-terracotta-400 focus:outline-none">
+                  <label for="editSocialWhatsApp" class="block font-mono text-[11px] text-slate-400 mb-1">WhatsApp URL</label>
+                  <input type="text" id="editSocialWhatsApp" placeholder="https://wa.me/parajulisaroj" class="w-full px-3 py-2 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-xs focus:border-sky-500 focus:outline-none">
                 </div>
                 <div>
-                  <label class="block font-mono text-[11px] text-parchment-200/70 mb-1">LinkedIn Profile</label>
-                  <input type="text" id="editSocialLinkedIn" placeholder="https://linkedin.com/in/sarojparajuli" class="w-full px-3 py-2 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-xs focus:border-terracotta-400 focus:outline-none">
+                  <label for="editSocialLinkedIn" class="block font-mono text-[11px] text-slate-400 mb-1">LinkedIn Profile</label>
+                  <input type="text" id="editSocialLinkedIn" placeholder="https://linkedin.com/in/sarojparajuli" class="w-full px-3 py-2 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-xs focus:border-sky-500 focus:outline-none">
                 </div>
                 <div>
-                  <label class="block font-mono text-[11px] text-parchment-200/70 mb-1">GitHub Profile</label>
-                  <input type="text" id="editSocialGitHub" placeholder="https://github.com/sarojparajuli" class="w-full px-3 py-2 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-xs focus:border-terracotta-400 focus:outline-none">
+                  <label for="editSocialGitHub" class="block font-mono text-[11px] text-slate-400 mb-1">GitHub Profile</label>
+                  <input type="text" id="editSocialGitHub" placeholder="https://github.com/parajulisarojofficial-ar" class="w-full px-3 py-2 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-xs focus:border-sky-500 focus:outline-none">
                 </div>
                 <div>
-                  <label class="block font-mono text-[11px] text-parchment-200/70 mb-1">YouTube Channel</label>
-                  <input type="text" id="editSocialYouTube" placeholder="https://youtube.com/@sarojparajuli" class="w-full px-3 py-2 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-xs focus:border-terracotta-400 focus:outline-none">
+                  <label for="editSocialYouTube" class="block font-mono text-[11px] text-slate-400 mb-1">YouTube Channel</label>
+                  <input type="text" id="editSocialYouTube" placeholder="https://youtube.com/@sarojparajuli" class="w-full px-3 py-2 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-xs focus:border-sky-500 focus:outline-none">
                 </div>
                 <div>
-                  <label class="block font-mono text-[11px] text-parchment-200/70 mb-1">Instagram Profile</label>
-                  <input type="text" id="editSocialInstagram" placeholder="https://instagram.com/sarojparajuli" class="w-full px-3 py-2 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-xs focus:border-terracotta-400 focus:outline-none">
+                  <label for="editSocialInstagram" class="block font-mono text-[11px] text-slate-400 mb-1">Instagram Profile</label>
+                  <input type="text" id="editSocialInstagram" placeholder="https://instagram.com/sarojparajuli.1321" class="w-full px-3 py-2 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-xs focus:border-sky-500 focus:outline-none">
                 </div>
                 <div>
-                  <label class="block font-mono text-[11px] text-parchment-200/70 mb-1">TikTok Profile</label>
-                  <input type="text" id="editSocialTikTok" placeholder="https://tiktok.com/@sarojparajuli" class="w-full px-3 py-2 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-xs focus:border-terracotta-400 focus:outline-none">
+                  <label for="editSocialTikTok" class="block font-mono text-[11px] text-slate-400 mb-1">TikTok Profile</label>
+                  <input type="text" id="editSocialTikTok" placeholder="https://tiktok.com/@sarojparajuli.1321" class="w-full px-3 py-2 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-xs focus:border-sky-500 focus:outline-none">
                 </div>
                 <div class="sm:col-span-2 md:col-span-1">
-                  <label class="block font-mono text-[11px] text-parchment-200/70 mb-1">Facebook Profile</label>
-                  <input type="text" id="editSocialFacebook" placeholder="https://facebook.com/sarojparajuli" class="w-full px-3 py-2 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-xs focus:border-terracotta-400 focus:outline-none">
+                  <label for="editSocialFacebook" class="block font-mono text-[11px] text-slate-400 mb-1">Facebook Profile</label>
+                  <input type="text" id="editSocialFacebook" placeholder="https://facebook.com/sarojparajuli1321" class="w-full px-3 py-2 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-xs focus:border-sky-500 focus:outline-none">
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="pt-4 border-t border-white/10 flex justify-end">
-            <button type="button" id="saveProfileBtn" class="px-6 py-2.5 rounded-full bg-terracotta-500 hover:bg-terracotta-600 text-white font-medium text-xs sm:text-sm transition shadow-lg">
-              Save Profile Changes &amp; Push to Supabase
+          <div class="pt-4 border-t border-slate-800 flex justify-end">
+            <button type="button" id="saveProfileBtn" class="btn-anim btn-primary px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs sm:text-sm">
+              Save &amp; Sync to Supabase
             </button>
           </div>
         </div>
       </section>
 
       <!-- TAB 2: STORIES & BLOGS -->
-      <section id="tabPanel-stories" class="admin-tab-panel hidden space-y-8">
+      <section id="tabPanel-stories" class="admin-tab-panel hidden space-y-6">
         
-        <!-- Add New Story -->
-        <div class="p-6 sm:p-8 rounded-3xl bg-espresso-900/90 border border-white/10 space-y-5">
-          <div class="space-y-1">
-            <h3 class="font-serif text-2xl font-semibold text-parchment-50">Publish New Story, Vlog or Tech Post</h3>
-            <p class="text-xs text-parchment-200/60">Create a new post that is saved directly into Supabase PostgreSQL.</p>
+        <div class="p-6 sm:p-8 rounded-2xl bg-midnight-800 border border-slate-800 space-y-5">
+          <div class="space-y-1 border-b border-slate-800 pb-4">
+            <h2 class="text-xl font-bold text-slate-50">Publish Article or Personal Essay</h2>
+            <p class="text-xs text-slate-400">Create a new entry persisted directly in Supabase PostgreSQL.</p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="md:col-span-2">
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Post Title *</label>
-              <input type="text" id="newStoryTitle" placeholder="e.g. Quiet Rainy Nights with an Acoustic Dreadnought" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="newStoryTitle" class="block font-mono text-xs text-slate-300 mb-1.5">Post Title *</label>
+              <input type="text" id="newStoryTitle" placeholder="Article title" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
             </div>
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Category</label>
-              <select id="newStoryCategory" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
-                <option value="story">Personal Story</option>
-                <option value="vlog">Vlog</option>
-                <option value="tech">Tech &amp; News</option>
-                <option value="music">Music Guide</option>
+              <label for="newStoryCategory" class="block font-mono text-xs text-slate-300 mb-1.5">Category</label>
+              <select id="newStoryCategory" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
+                <option value="Personal">Personal Essay</option>
+                <option value="Tech Updates">Tech Updates</option>
+                <option value="Statistics & Data">Statistics &amp; Data</option>
+                <option value="Music">Music Notes</option>
               </select>
             </div>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Read Time / Media Duration</label>
-              <input type="text" id="newStoryReadTime" placeholder="e.g. 5 min read / 8 min vlog" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="newStoryReadTime" class="block font-mono text-xs text-slate-300 mb-1.5">Estimated Reading Time</label>
+              <input type="text" id="newStoryReadTime" placeholder="e.g. 5 min read" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
             </div>
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Excerpt / Hook</label>
-              <input type="text" id="newStoryExcerpt" placeholder="Short preview snippet" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="newStoryExcerpt" class="block font-mono text-xs text-slate-300 mb-1.5">Summary Excerpt</label>
+              <input type="text" id="newStoryExcerpt" placeholder="Brief summary shown in article list" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
             </div>
           </div>
 
           <div>
-            <label class="block font-mono text-xs text-parchment-200/70 mb-1">Body Text / Essay Content *</label>
-            <textarea id="newStoryBody" rows="6" placeholder="Write your full story or video reflection here..." class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none"></textarea>
+            <label for="newStoryBody" class="block font-mono text-xs text-slate-300 mb-1.5">Markdown Content *</label>
+            <textarea id="newStoryBody" rows="6" placeholder="Write the full article content in Markdown..." class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none"></textarea>
           </div>
 
-          <button type="button" id="addStoryBtn" class="px-6 py-2.5 rounded-full bg-terracotta-500 hover:bg-terracotta-600 text-white font-medium text-xs sm:text-sm transition shadow-lg">
+          <button type="button" id="addStoryBtn" class="btn-anim btn-primary px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs sm:text-sm">
             Publish Post to Supabase
           </button>
         </div>
 
-        <!-- Manage Existing Stories -->
         <div class="space-y-3">
-          <h4 class="font-mono text-xs uppercase text-parchment-200/60 tracking-wider">EXISTING DISPATCHES</h4>
+          <h3 class="font-mono text-xs uppercase text-slate-400 tracking-wider font-semibold">Published Articles</h3>
           <div id="adminStoriesList" class="space-y-3"></div>
         </div>
 
       </section>
 
       <!-- TAB 3: ACOUSTIC MUSIC -->
-      <section id="tabPanel-music" class="admin-tab-panel hidden space-y-8">
+      <section id="tabPanel-music" class="admin-tab-panel hidden space-y-6">
         
-        <!-- Add New Music Track -->
-        <div class="p-6 sm:p-8 rounded-3xl bg-espresso-900/90 border border-white/10 space-y-5">
-          <div class="space-y-1">
-            <h3 class="font-serif text-2xl font-semibold text-parchment-50">Add Acoustic Music Track</h3>
-            <p class="text-xs text-parchment-200/60">Configure an acoustic session with custom chord voicings playable in the Web Audio synth.</p>
+        <div class="p-6 sm:p-8 rounded-2xl bg-midnight-800 border border-slate-800 space-y-5">
+          <div class="space-y-1 border-b border-slate-800 pb-4">
+            <h2 class="text-xl font-bold text-slate-50">Add Acoustic Music Entry</h2>
+            <p class="text-xs text-slate-400">Add acoustic covers, chords, and notes to the gallery list.</p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Track Title *</label>
-              <input type="text" id="newMusicTitle" placeholder="e.g. Morning Breeze in Patan" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="newMusicTitle" class="block font-mono text-xs text-slate-300 mb-1.5">Track Title *</label>
+              <input type="text" id="newMusicTitle" placeholder="e.g. Nepathya - Resham (Acoustic Cover)" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
             </div>
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Subtitle / Key &amp; Tuning</label>
-              <input type="text" id="newMusicSubtitle" placeholder="e.g. Key of C Major • Capo 2nd Fret" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="newMusicSubtitle" class="block font-mono text-xs text-slate-300 mb-1.5">Key &amp; Tuning</label>
+              <input type="text" id="newMusicSubtitle" placeholder="e.g. Standard Tuning • Capo 2nd Fret" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
             </div>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Track Type</label>
-              <input type="text" id="newMusicType" placeholder="e.g. Fingerstyle Guitar • Instrumental" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="newMusicType" class="block font-mono text-xs text-slate-300 mb-1.5">Track Type</label>
+              <input type="text" id="newMusicType" placeholder="e.g. Acoustic Cover" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
             </div>
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Chord Progression</label>
-              <input type="text" id="newMusicChords" placeholder="e.g. Cmaj7 — Em7 — Am7 — G" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="newMusicChords" class="block font-mono text-xs text-slate-300 mb-1.5">Chord Progression</label>
+              <input type="text" id="newMusicChords" placeholder="e.g. Em • D • C • Bm" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
             </div>
           </div>
 
           <div>
-            <label class="block font-mono text-xs text-parchment-200/70 mb-1">Lyric Line / Liner Note</label>
-            <input type="text" id="newMusicLyric" placeholder="Notable acoustic line or session note" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+            <label for="newMusicLyric" class="block font-mono text-xs text-slate-300 mb-1.5">Session Note</label>
+            <input type="text" id="newMusicLyric" placeholder="Short description of the performance" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
           </div>
 
-          <button type="button" id="addMusicBtn" class="px-6 py-2.5 rounded-full bg-terracotta-500 hover:bg-terracotta-600 text-white font-medium text-xs sm:text-sm transition shadow-lg">
-            Save Acoustic Track to Supabase
+          <button type="button" id="addMusicBtn" class="btn-anim btn-primary px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs sm:text-sm">
+            Save Track to Supabase
           </button>
         </div>
 
         <div class="space-y-3">
-          <h4 class="font-mono text-xs uppercase text-parchment-200/60 tracking-wider">TRACKLIST</h4>
+          <h3 class="font-mono text-xs uppercase text-slate-400 tracking-wider font-semibold">Tracklist</h3>
           <div id="adminMusicList" class="space-y-3"></div>
         </div>
 
       </section>
 
-      <!-- TAB 4: GOALS TRACKER -->
-      <section id="tabPanel-goals" class="admin-tab-panel hidden space-y-8">
+      <!-- TAB 4: MILESTONES -->
+      <section id="tabPanel-goals" class="admin-tab-panel hidden space-y-6">
         
-        <div class="p-6 sm:p-8 rounded-3xl bg-espresso-900/90 border border-white/10 space-y-5">
-          <div class="space-y-1">
-            <h3 class="font-serif text-2xl font-semibold text-parchment-50">Track New Life Goal / Milestone</h3>
-            <p class="text-xs text-parchment-200/60">Keep your milestones updated with progress bars and reflections.</p>
+        <div class="p-6 sm:p-8 rounded-2xl bg-midnight-800 border border-slate-800 space-y-5">
+          <div class="space-y-1 border-b border-slate-800 pb-4">
+            <h2 class="text-xl font-bold text-slate-50">Track Academic or Career Milestone</h2>
+            <p class="text-xs text-slate-400">Record study objectives, research deliverables, and completion status.</p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="md:col-span-2">
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Goal Title *</label>
-              <input type="text" id="newGoalTitle" placeholder="e.g. Master Design of Experiments in R &amp; Python" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="newGoalTitle" class="block font-mono text-xs text-slate-300 mb-1.5">Milestone Title *</label>
+              <input type="text" id="newGoalTitle" placeholder="e.g. Complete B.Sc. Statistics Thesis" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
             </div>
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Category</label>
-              <input type="text" id="newGoalCategory" placeholder="e.g. Statistics &amp; Career" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="newGoalCategory" class="block font-mono text-xs text-slate-300 mb-1.5">Category</label>
+              <input type="text" id="newGoalCategory" placeholder="e.g. Statistics &amp; Research" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
             </div>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Progress Percentage (0 - 100)</label>
-              <input type="number" id="newGoalProgress" min="0" max="100" value="50" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="newGoalProgress" class="block font-mono text-xs text-slate-300 mb-1.5">Progress Percentage (0 - 100)</label>
+              <input type="number" id="newGoalProgress" min="0" max="100" value="50" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
             </div>
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Reflection / Notes</label>
-              <input type="text" id="newGoalReflection" placeholder="Active milestone reflection" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="newGoalReflection" class="block font-mono text-xs text-slate-300 mb-1.5">Notes</label>
+              <input type="text" id="newGoalReflection" placeholder="Current status note" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
             </div>
           </div>
 
-          <button type="button" id="addGoalBtn" class="px-6 py-2.5 rounded-full bg-terracotta-500 hover:bg-terracotta-600 text-white font-medium text-xs sm:text-sm transition shadow-lg">
-            Add Goal to Supabase
+          <button type="button" id="addGoalBtn" class="btn-anim btn-primary px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs sm:text-sm">
+            Add Milestone to Supabase
           </button>
         </div>
 
         <div class="space-y-3">
-          <h4 class="font-mono text-xs uppercase text-parchment-200/60 tracking-wider">TRACKED MILESTONES</h4>
+          <h3 class="font-mono text-xs uppercase text-slate-400 tracking-wider font-semibold">Tracked Milestones</h3>
           <div id="adminGoalsList" class="space-y-3"></div>
         </div>
 
       </section>
 
       <!-- TAB 5: PORTFOLIO -->
-      <section id="tabPanel-portfolio" class="admin-tab-panel hidden space-y-8">
+      <section id="tabPanel-portfolio" class="admin-tab-panel hidden space-y-6">
         
-        <div class="p-6 sm:p-8 rounded-3xl bg-espresso-900/90 border border-white/10 space-y-5">
-          <div class="space-y-1">
-            <h3 class="font-serif text-2xl font-semibold text-parchment-50">Add Portfolio Project</h3>
-            <p class="text-xs text-parchment-200/60">Showcase statistical models, M&amp;E survey tools, or web applications.</p>
+        <div class="p-6 sm:p-8 rounded-2xl bg-midnight-800 border border-slate-800 space-y-5">
+          <div class="space-y-1 border-b border-slate-800 pb-4">
+            <h2 class="text-xl font-bold text-slate-50">Add Portfolio Project</h2>
+            <p class="text-xs text-slate-400">Document statistical analyses, KoboToolbox instruments, or data applications.</p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Project Title *</label>
-              <input type="text" id="newPortTitle" placeholder="Project name" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="newPortTitle" class="block font-mono text-xs text-slate-300 mb-1.5">Project Title *</label>
+              <input type="text" id="newPortTitle" placeholder="Project name" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
             </div>
             <div>
-              <label class="block font-mono text-xs text-parchment-200/70 mb-1">Tags / Tech Stack</label>
-              <input type="text" id="newPortTag" placeholder="e.g. KoboToolbox • PostgreSQL • Python" class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none">
+              <label for="newPortTag" class="block font-mono text-xs text-slate-300 mb-1.5">Tags / Stack</label>
+              <input type="text" id="newPortTag" placeholder="e.g. KoboToolbox • PostgreSQL • Python" class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none">
             </div>
           </div>
 
           <div>
-            <label class="block font-mono text-xs text-parchment-200/70 mb-1">Summary *</label>
-            <textarea id="newPortSummary" rows="3" placeholder="Explain the project scope and impact..." class="w-full px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none"></textarea>
+            <label for="newPortSummary" class="block font-mono text-xs text-slate-300 mb-1.5">Summary *</label>
+            <textarea id="newPortSummary" rows="3" placeholder="Describe project methodology and findings..." class="w-full px-4 py-2.5 rounded-xl bg-midnight-900 border border-slate-700/80 text-slate-100 text-sm focus:border-sky-500 focus:outline-none"></textarea>
           </div>
 
-          <button type="button" id="addPortfolioBtn" class="px-6 py-2.5 rounded-full bg-terracotta-500 hover:bg-terracotta-600 text-white font-medium text-xs sm:text-sm transition shadow-lg">
+          <button type="button" id="addPortfolioBtn" class="btn-anim btn-primary px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs sm:text-sm">
             Add Project to Supabase
           </button>
         </div>
 
         <div class="space-y-3">
-          <h4 class="font-mono text-xs uppercase text-parchment-200/60 tracking-wider">PORTFOLIO LIST</h4>
+          <h3 class="font-mono text-xs uppercase text-slate-400 tracking-wider font-semibold">Portfolio Entries</h3>
           <div id="adminPortfolioList" class="space-y-3"></div>
         </div>
 
@@ -422,29 +417,29 @@
 
       <!-- TAB 6: GUESTBOOK MODERATION -->
       <section id="tabPanel-guestbook" class="admin-tab-panel hidden space-y-6">
-        <div class="p-6 sm:p-8 rounded-3xl bg-espresso-900/90 border border-white/10 space-y-6">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="p-6 sm:p-8 rounded-2xl bg-midnight-800 border border-slate-800 space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
             <div class="space-y-1">
-              <h3 class="font-serif text-2xl font-semibold text-parchment-50">Guestbook Message Moderation</h3>
-              <p class="text-xs text-parchment-200/60">Review live messages stored in Supabase `guestbook_messages` table and delete spam notes.</p>
+              <h2 class="text-xl font-bold text-slate-50">Guestbook Moderation</h2>
+              <p class="text-xs text-slate-400">Review messages stored in <code class="font-mono text-sky-400">guestbook_messages</code> and remove spam entries.</p>
             </div>
-            <button type="button" id="refreshGuestbookBtn" class="px-4 py-2 rounded-full bg-espresso-950 border border-white/15 text-xs font-mono text-parchment-100 hover:border-terracotta-400 transition">
-              ↻ Refresh Messages
+            <button type="button" id="refreshGuestbookBtn" class="btn-anim btn-secondary px-4 py-2 rounded-xl bg-midnight-900 border border-slate-700/80 text-xs font-medium text-slate-200 hover:border-sky-500/40 inline-flex items-center gap-1.5 self-start sm:self-auto">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              <span>Refresh Messages</span>
             </button>
           </div>
 
-          <!-- Messages Table -->
-          <div class="overflow-x-auto rounded-2xl border border-white/10">
+          <div class="overflow-x-auto rounded-xl border border-slate-800">
             <table class="w-full text-left text-xs">
-              <thead class="bg-espresso-950 text-parchment-200/70 font-mono uppercase tracking-wider border-b border-white/10">
+              <thead class="bg-midnight-900 text-slate-400 font-mono uppercase tracking-wider border-b border-slate-800">
                 <tr>
-                  <th class="p-3">Sender</th>
-                  <th class="p-3">Contact</th>
-                  <th class="p-3">Message</th>
-                  <th class="p-3 text-right">Action</th>
+                  <th class="p-3.5">Sender</th>
+                  <th class="p-3.5">Contact / Handle</th>
+                  <th class="p-3.5">Message</th>
+                  <th class="p-3.5 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody id="adminGuestbookTableBody" class="divide-y divide-white/5 font-sans">
+              <tbody id="adminGuestbookTableBody" class="divide-y divide-slate-800/70 font-sans">
                 <!-- Populated dynamically via JS -->
               </tbody>
             </table>
@@ -452,63 +447,60 @@
         </div>
       </section>
 
-      <!-- TAB 7: SUPABASE CLOUD SYNC & DATABASE CONFIG -->
+      <!-- TAB 7: SUPABASE DATABASE SYNC -->
       <section id="tabPanel-supabase" class="admin-tab-panel hidden space-y-6">
-        <div class="p-6 sm:p-8 rounded-3xl bg-espresso-900/90 border border-white/10 space-y-6">
-          <div class="space-y-1">
-            <h3 class="font-serif text-2xl font-semibold text-parchment-50">Supabase Connection &amp; SQL Schema Hub</h3>
-            <p class="text-xs text-parchment-200/60">Manage direct synchronization between your browser state and your Supabase PostgreSQL database.</p>
+        <div class="p-6 sm:p-8 rounded-2xl bg-midnight-800 border border-slate-800 space-y-6">
+          <div class="space-y-1 border-b border-slate-800 pb-4">
+            <h2 class="text-xl font-bold text-slate-50">Supabase Connection &amp; Schema Reference</h2>
+            <p class="text-xs text-slate-400">Synchronize state with Supabase PostgreSQL and inspect active RLS policies.</p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             
-            <!-- Push / Pull Buttons -->
-            <div class="space-y-4 p-5 rounded-2xl bg-espresso-950 border border-white/10">
-              <span class="font-mono text-xs uppercase text-terracotta-400 font-bold">1. ONE-CLICK LIVE SYNC</span>
-              <p class="text-xs text-parchment-200/75 leading-relaxed">
-                Push all modified stories, tracks, and profile data from this studio directly into your Supabase `site_content` row `main`.
+            <div class="space-y-4 p-5 rounded-xl bg-midnight-900 border border-slate-800">
+              <span class="font-mono text-xs uppercase text-sky-400 font-semibold block">1. Live Synchronization</span>
+              <p class="text-xs text-slate-400 leading-relaxed">
+                Push local edits to <code class="font-mono text-slate-200">site_content</code> row <code class="font-mono text-slate-200">main</code> or pull the current production payload.
               </p>
 
-              <div class="flex flex-col gap-2.5 pt-2">
-                <button type="button" id="manualPushSbBtn" class="w-full py-3 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white font-medium text-xs transition shadow-lg">
-                  Push Local Data → Supabase
+              <div class="flex flex-col gap-2.5 pt-1">
+                <button type="button" id="manualPushSbBtn" class="btn-anim btn-primary w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs">
+                  Push Local Data to Supabase
                 </button>
-                <button type="button" id="manualPullSbBtn" class="w-full py-2.5 rounded-xl bg-espresso-900 border border-white/15 hover:border-terracotta-400 text-parchment-100 text-xs transition">
-                  Pull Live Data ← Supabase
+                <button type="button" id="manualPullSbBtn" class="btn-anim btn-secondary w-full py-2.5 rounded-xl bg-midnight-800 border border-slate-700 hover:border-sky-500/40 text-slate-200 font-medium text-xs">
+                  Pull Live Data from Supabase
                 </button>
               </div>
             </div>
 
-            <!-- Database Info -->
-            <div class="space-y-4 p-5 rounded-2xl bg-espresso-950 border border-white/10 text-xs">
-              <span class="font-mono uppercase text-sage-400 font-bold">2. ACTIVE SUPABASE PROJECT</span>
-              <div class="space-y-2 font-mono">
+            <div class="space-y-4 p-5 rounded-xl bg-midnight-900 border border-slate-800 text-xs">
+              <span class="font-mono uppercase text-emerald-400 font-semibold block">2. Active Supabase Project</span>
+              <div class="space-y-2.5 font-mono">
                 <div>
-                  <span class="text-parchment-200/50">Project URL:</span>
-                  <div class="text-parchment-50 break-all select-all mt-0.5">https://qibqrnkvslgvgcowgabp.supabase.co</div>
+                  <span class="text-slate-500">Project URL:</span>
+                  <div class="text-slate-200 break-all select-all mt-0.5">https://qibqrnkvslgvgcowgabp.supabase.co</div>
                 </div>
                 <div>
-                  <span class="text-parchment-200/50">Anon Key:</span>
-                  <div class="text-parchment-50 truncate select-all mt-0.5">sb_publishable_I3_EYP6XFV1gqUC1x4r55w_q4aeYwgn</div>
+                  <span class="text-slate-500">Publishable Anon Key:</span>
+                  <div class="text-slate-200 truncate select-all mt-0.5">sb_publishable_I3_EYP6XFV1gqUC1x4r55w_q4aeYwgn</div>
                 </div>
                 <div>
-                  <span class="text-parchment-200/50">Primary Tables:</span>
-                  <div class="text-parchment-50 mt-0.5">public.site_content, public.guestbook_messages</div>
+                  <span class="text-slate-500">Primary Tables:</span>
+                  <div class="text-slate-200 mt-0.5">public.site_content, public.guestbook_messages, public.blogs</div>
                 </div>
               </div>
             </div>
 
           </div>
 
-          <!-- SQL Schema Code Box -->
-          <div class="space-y-3 pt-4 border-t border-white/10">
-            <div class="flex items-center justify-between">
-              <span class="font-mono text-xs uppercase text-parchment-200/60">POSTGRESQL HARDENED SCHEMA (SQL EDITOR)</span>
-              <button type="button" id="copySqlSchemaBtn" class="px-3 py-1 rounded-full bg-espresso-950 border border-white/15 hover:border-terracotta-400 text-terracotta-400 text-xs font-mono transition">
+          <div class="space-y-3 pt-4 border-t border-slate-800">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs uppercase text-slate-400">PostgreSQL Hardened RLS Schema</span>
+              <button type="button" id="copySqlSchemaBtn" class="btn-anim btn-secondary px-3 py-1.5 rounded-lg bg-midnight-900 border border-slate-700 hover:border-sky-500/40 text-sky-400 text-xs font-mono">
                 Copy SQL Script
               </button>
             </div>
-            <pre id="adminSqlBlock" class="p-4 rounded-2xl bg-espresso-950 border border-white/10 font-mono text-[11px] text-parchment-200/80 overflow-x-auto max-h-56 leading-relaxed">create table if not exists public.site_content (
+            <pre id="adminSqlBlock" class="p-4 rounded-xl bg-midnight-950 border border-slate-800 font-mono text-[11px] text-slate-300 overflow-x-auto max-h-56 leading-relaxed">create table if not exists public.site_content (
   id text primary key default 'main',
   payload jsonb not null,
   updated_at timestamptz default now()
@@ -526,19 +518,21 @@ create table if not exists public.guestbook_messages (
 alter table public.site_content enable row level security;
 alter table public.guestbook_messages enable row level security;
 
--- Strict Read-Only Policies for Public
 create policy "Public can read site_content"
   on public.site_content for select using (true);
 
 create policy "Public can read guestbook_messages"
   on public.guestbook_messages for select using (status = 'approved' or status is null);
 
--- Validated Guestbook Submissions
 create policy "Public can submit validated guestbook messages"
   on public.guestbook_messages for insert
-  with check (length(trim(sender_name)) >= 1 and length(trim(sender_name)) <= 100 and length(trim(message)) >= 2 and length(trim(message)) <= 2000);
+  with check (
+    length(trim(sender_name)) >= 1 and length(trim(sender_name)) <= 100
+    and (sender_contact is null or length(sender_contact) <= 100)
+    and length(trim(message)) >= 2 and length(trim(message)) <= 2000
+  );
 
--- Note: Mutations to site_content require service_role via /api/content with ADMIN_SECRET_KEY.</pre>
+-- Mutations to site_content and deletes require service_role via /api/* with x-admin-key.</pre>
           </div>
 
         </div>
@@ -549,10 +543,10 @@ create policy "Public can submit validated guestbook messages"
   </div>
 
   <!-- Client Application Scripts -->
-  <script src="js/config.js?v=20261129_ui1"></script>
-  <script src="js/supabase-client.js?v=20261129_ui1"></script>
-  <script src="js/accessibility.js?v=20261129_ui1"></script>
-  <script src="js/admin.js?v=20261129_ui1"></script>
+  <script src="js/config.js?v=20261129_pro2"></script>
+  <script src="js/supabase-client.js?v=20261129_pro2"></script>
+  <script src="js/accessibility.js?v=20261129_pro2"></script>
+  <script src="js/admin.js?v=20261129_pro2"></script>
 
 </body>
 </html>

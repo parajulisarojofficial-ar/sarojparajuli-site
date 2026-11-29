@@ -1,14 +1,16 @@
 /**
  * ============================================================================
  * sarojparajuli.com.np — Secure CMS Studio Controller (Admin Panel)
+ * Fail-closed authentication, header-only credentials, XSS-safe DOM rendering
  * ============================================================================
  */
 document.addEventListener("DOMContentLoaded", async () => {
   const cfg = window.SAROJ_CONFIG;
   let adminData = null;
   let currentAdminKey = sessionStorage.getItem(cfg.STORAGE_KEY_ADMIN_TOKEN) || "";
+  let controlsBound = false;
 
-  // 1. Check Authentication
+  // 1. Check Authentication (Fail-Closed)
   if (currentAdminKey) {
     verifySession();
   } else {
@@ -23,7 +25,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           "Content-Type": "application/json",
           "x-admin-key": currentAdminKey
         },
-        body: JSON.stringify({ action: "verify", adminKey: currentAdminKey })
+        body: JSON.stringify({ action: "verify" })
       });
       if (res.ok) {
         unlockAdmin();
@@ -33,7 +35,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         showAuthPrompt();
       }
     } catch (e) {
-      unlockAdmin();
+      // Fail closed on network/server failure
+      sessionStorage.removeItem(cfg.STORAGE_KEY_ADMIN_TOKEN);
+      currentAdminKey = "";
+      showAuthPrompt();
+      showToast("Unable to verify session with server. Please sign in again.");
     }
   }
 
@@ -42,14 +48,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (authForm) {
     authForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const pass = document.getElementById("adminPassInput").value.trim();
+      const passInput = document.getElementById("adminPassInput");
+      const pass = passInput ? passInput.value.trim() : "";
       if (!pass) return;
 
       const submitBtn = authForm.querySelector("button[type=submit]");
-      const origText = submitBtn ? submitBtn.innerHTML : "";
+      const origHtml = submitBtn ? submitBtn.innerHTML : "";
       if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.innerHTML = "<span>Verifying...</span>";
+        submitBtn.textContent = "Verifying...";
       }
 
       try {
@@ -59,23 +66,26 @@ document.addEventListener("DOMContentLoaded", async () => {
             "Content-Type": "application/json",
             "x-admin-key": pass
           },
-          body: JSON.stringify({ action: "verify", adminKey: pass })
+          body: JSON.stringify({ action: "verify" })
         });
 
         if (res.ok) {
           currentAdminKey = pass;
           sessionStorage.setItem(cfg.STORAGE_KEY_ADMIN_TOKEN, pass);
+          if (passInput) passInput.value = "";
           unlockAdmin();
-          showToast("Access Granted. Welcome to CMS Studio!");
+          showToast("Access granted. CMS Studio unlocked.");
+        } else if (res.status === 429) {
+          showToast("Too many failed attempts. Please wait before trying again.");
         } else {
-          showToast("Incorrect Admin Passkey. Access denied.");
+          showToast("Invalid passkey. Access denied.");
         }
       } catch (err) {
         showToast("Authentication server error. Please check your connection.");
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
-          submitBtn.innerHTML = origText;
+          submitBtn.innerHTML = origHtml;
         }
       }
     });
@@ -101,23 +111,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (authBarrier) authBarrier.classList.add("hidden");
     if (adminDashboard) adminDashboard.classList.remove("hidden");
 
-    // Initialize Supabase
     if (window.SarojSupabase) {
       await window.SarojSupabase.init();
     }
 
-    // Load CMS Data
     await loadCMSData();
 
-    // Bind subtabs & forms
-    bindAdminTabs();
-    bindProfileForm();
-    bindStoryForms();
-    bindMusicForms();
-    bindGoalForms();
-    bindPortfolioForms();
-    bindGuestbookModeration();
-    bindSupabaseSyncControls();
+    if (!controlsBound) {
+      controlsBound = true;
+      bindAdminTabs();
+      bindProfileForm();
+      bindStoryForms();
+      bindMusicForms();
+      bindGoalForms();
+      bindPortfolioForms();
+      bindGuestbookModeration();
+      bindSupabaseSyncControls();
+    }
   }
 
   function showAuthPrompt() {
@@ -142,7 +152,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   function populateAllFields() {
     if (!adminData) return;
 
-    // Profile
     const p = adminData.profile || {};
     setVal("editProfileBadge", p.badge || "");
     setVal("editProfileHeadline", p.headline || "");
@@ -151,7 +160,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     setVal("editProfileBio2", p.bio2 || "");
     setVal("editProfileSkills", p.scopedSkills || "");
 
-    // Socials
     const s = adminData.socials || {};
     setVal("editSocialWhatsApp", s.whatsapp || "");
     setVal("editSocialLinkedIn", s.linkedin || "");
@@ -161,7 +169,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     setVal("editSocialTikTok", s.tiktok || "");
     setVal("editSocialFacebook", s.facebook || "");
 
-    // Render lists in admin
     renderAdminStories();
     renderAdminMusic();
     renderAdminGoals();
@@ -181,10 +188,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (target) target.classList.remove("hidden");
 
         document.querySelectorAll("[data-admin-tab]").forEach(b => {
-          if (b === btn) {
-            b.className = "btn-anim px-4 py-2 rounded-xl text-xs font-semibold bg-terracotta-500 text-white shadow";
+          const isActive = b === btn;
+          if (isActive) {
+            b.className = "btn-anim px-3.5 py-2 rounded-lg text-xs font-semibold bg-sky-600 text-white";
           } else {
-            b.className = "btn-anim px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white";
+            b.className = "btn-anim px-3.5 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/60";
           }
         });
       });
@@ -216,7 +224,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       adminData.socials.tiktok = getVal("editSocialTikTok");
       adminData.socials.facebook = getVal("editSocialFacebook");
 
-      await syncChanges("Profile details and social links updated successfully!");
+      await syncChanges("Profile details and social links updated.");
     });
   }
 
@@ -231,16 +239,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     posts.forEach((post, index) => {
       const item = document.createElement("div");
-      item.className = "p-4 rounded-2xl bg-espresso-950 border border-white/10 flex items-center justify-between gap-4";
+      item.className = "p-4 rounded-xl bg-midnight-800 border border-slate-800 flex items-center justify-between gap-4";
       item.innerHTML = `
-        <div class="space-y-1">
+        <div class="space-y-1 min-w-0">
           <div class="flex items-center gap-2">
-            <span class="font-mono text-[10px] uppercase text-terracotta-400 font-bold px-2 py-0.5 rounded bg-espresso-900 border border-white/5">${escapeHTML(post.category)}</span>
-            <span class="text-xs text-parchment-200/50">${escapeHTML(post.date || "")}</span>
+            <span class="font-mono text-[10px] uppercase text-sky-400 font-semibold px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/20">${escapeHTML(post.category)}</span>
+            <span class="text-xs font-mono text-slate-400">${escapeHTML(post.date || "")}</span>
           </div>
-          <h4 class="font-editorial text-lg text-parchment-50 font-semibold">${escapeHTML(post.title)}</h4>
+          <h4 class="text-sm sm:text-base text-slate-100 font-semibold truncate">${escapeHTML(post.title)}</h4>
         </div>
-        <button type="button" data-del-story="${index}" class="px-3 py-1.5 rounded-lg bg-red-900/40 hover:bg-red-800 border border-red-500/30 text-red-300 text-xs transition">Delete</button>
+        <button type="button" data-del-story="${index}" class="btn-anim px-3 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/70 border border-red-500/30 text-red-300 text-xs font-medium shrink-0">Delete</button>
       `;
       list.appendChild(item);
     });
@@ -248,10 +256,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     list.querySelectorAll("[data-del-story]").forEach(btn => {
       btn.addEventListener("click", async () => {
         const idx = parseInt(btn.getAttribute("data-del-story"), 10);
-        if (confirm("Are you sure you want to delete this story?")) {
+        if (confirm("Delete this post?")) {
           adminData.posts.splice(idx, 1);
           renderAdminStories();
-          await syncChanges("Story deleted.");
+          await syncChanges("Post deleted.");
         }
       });
     });
@@ -269,32 +277,42 @@ document.addEventListener("DOMContentLoaded", async () => {
       const body = getVal("newStoryBody");
 
       if (!title || !body) {
-        showToast("Please provide both a story title and body text.");
+        showToast("Please provide both a post title and content.");
         return;
       }
 
+      const isPersonal = category.toLowerCase() === "personal";
+      const slug = title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 120) || ("post-" + Date.now());
+
       const newPost = {
         id: "post-" + Date.now(),
+        slug,
         title,
         category,
-        date: new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" }),
-        readTime,
-        claps: 0,
-        image: "assets/featured-dispatch.jpg",
-        excerpt: excerpt || body.slice(0, 150) + "...",
-        body
+        blog_type: isPersonal ? "personal" : "tech",
+        preferred_section: isPersonal ? 0 : 1,
+        date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+        read_time: readTime,
+        excerpt: excerpt || body.slice(0, 160) + "...",
+        summary: excerpt || body.slice(0, 160) + "...",
+        body,
+        content: body,
+        is_published: true
       };
 
       if (!adminData.posts) adminData.posts = [];
       adminData.posts.unshift(newPost);
 
-      // Reset fields
       setVal("newStoryTitle", "");
       setVal("newStoryExcerpt", "");
       setVal("newStoryBody", "");
 
       renderAdminStories();
-      await syncChanges("New dispatch added successfully!");
+      await syncChanges("New post published.");
     });
   }
 
@@ -305,21 +323,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     const list = document.getElementById("adminMusicList");
     if (!list) return;
     list.innerHTML = "";
-    const tracks = (adminData.musicGallery && adminData.musicGallery.length)
-      ? adminData.musicGallery
-      : (adminData.musicTracks || []);
-    const targetKey = (adminData.musicGallery && adminData.musicGallery.length) ? "musicGallery" : "musicTracks";
+    const tracks = adminData.musicTracks || [];
 
     tracks.forEach((track, index) => {
       const item = document.createElement("div");
-      item.className = "p-4 rounded-2xl bg-espresso-950 border border-white/10 flex items-center justify-between gap-4";
+      item.className = "p-4 rounded-xl bg-midnight-800 border border-slate-800 flex items-center justify-between gap-4";
       item.innerHTML = `
-        <div class="space-y-1">
-          <span class="font-mono text-xs text-sage-400">${escapeHTML(track.type || "Acoustic")}</span>
-          <h4 class="font-editorial text-lg text-parchment-50 font-semibold">${escapeHTML(track.title)}</h4>
-          <p class="font-mono text-xs text-parchment-200/60">${escapeHTML(track.chords || "")}</p>
+        <div class="space-y-1 min-w-0">
+          <span class="font-mono text-xs text-sky-400">${escapeHTML(track.type || "Acoustic")}</span>
+          <h4 class="text-sm sm:text-base text-slate-100 font-semibold truncate">${escapeHTML(track.title)}</h4>
+          <p class="font-mono text-xs text-slate-400">${escapeHTML(track.chords || "")}</p>
         </div>
-        <button type="button" data-del-music="${index}" class="btn-anim px-3 py-1.5 rounded-lg bg-red-900/40 hover:bg-red-800 border border-red-500/30 text-red-300 text-xs">Delete</button>
+        <button type="button" data-del-music="${index}" class="btn-anim px-3 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/70 border border-red-500/30 text-red-300 text-xs font-medium shrink-0">Delete</button>
       `;
       list.appendChild(item);
     });
@@ -327,8 +342,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     list.querySelectorAll("[data-del-music]").forEach(btn => {
       btn.addEventListener("click", async () => {
         const idx = parseInt(btn.getAttribute("data-del-music"), 10);
-        if (confirm("Delete this musical track?")) {
-          adminData[targetKey].splice(idx, 1);
+        if (confirm("Delete this track?")) {
+          adminData.musicTracks.splice(idx, 1);
           renderAdminMusic();
           await syncChanges("Track removed.");
         }
@@ -342,9 +357,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     addBtn.addEventListener("click", async () => {
       const title = getVal("newMusicTitle");
-      const subtitle = getVal("newMusicSubtitle") || "Key of G Major • Capo 2nd Fret";
-      const type = getVal("newMusicType") || "Original Vocal & Acoustic";
-      const chords = getVal("newMusicChords") || "C — G — Am — F";
+      const subtitle = getVal("newMusicSubtitle") || "Standard Tuning";
+      const type = getVal("newMusicType") || "Acoustic Cover";
+      const chords = getVal("newMusicChords") || "C • G • Am • F";
       const lyric = getVal("newMusicLyric") || "";
 
       if (!title) {
@@ -358,9 +373,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         subtitle,
         type,
         chords,
-        lyric,
-        notes: [196, 246.94, 293.66, 392, 329.63, 293.66, 246.94, 392],
-        tempo: 420
+        lyric
       };
 
       if (!adminData.musicTracks) adminData.musicTracks = [];
@@ -370,7 +383,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       setVal("newMusicLyric", "");
 
       renderAdminMusic();
-      await syncChanges("New musical track added!");
+      await syncChanges("Track added.");
     });
   }
 
@@ -384,17 +397,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     const goals = adminData.goals || [];
 
     goals.forEach((goal, index) => {
+      const safeProgress = Math.min(100, Math.max(0, parseInt(goal.progress, 10) || 0));
       const item = document.createElement("div");
-      item.className = "p-4 rounded-2xl bg-espresso-950 border border-white/10 flex items-center justify-between gap-4";
+      item.className = "p-4 rounded-xl bg-midnight-800 border border-slate-800 flex items-center justify-between gap-4";
       item.innerHTML = `
-        <div class="space-y-1">
+        <div class="space-y-1 min-w-0">
           <div class="flex items-center gap-2">
-            <span class="font-mono text-xs text-amber-400 font-semibold">${goal.progress}%</span>
-            <span class="text-xs text-parchment-200/50">${escapeHTML(goal.category || "")}</span>
+            <span class="font-mono text-xs text-sky-400 font-semibold">${safeProgress}%</span>
+            <span class="text-xs text-slate-400">${escapeHTML(goal.category || "")}</span>
           </div>
-          <h4 class="font-editorial text-lg text-parchment-50 font-semibold">${escapeHTML(goal.title)}</h4>
+          <h4 class="text-sm sm:text-base text-slate-100 font-semibold truncate">${escapeHTML(goal.title)}</h4>
         </div>
-        <button type="button" data-del-goal="${index}" class="px-3 py-1.5 rounded-lg bg-red-900/40 hover:bg-red-800 border border-red-500/30 text-red-300 text-xs transition">Delete</button>
+        <button type="button" data-del-goal="${index}" class="btn-anim px-3 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/70 border border-red-500/30 text-red-300 text-xs font-medium shrink-0">Delete</button>
       `;
       list.appendChild(item);
     });
@@ -402,10 +416,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     list.querySelectorAll("[data-del-goal]").forEach(btn => {
       btn.addEventListener("click", async () => {
         const idx = parseInt(btn.getAttribute("data-del-goal"), 10);
-        if (confirm("Delete this life goal?")) {
+        if (confirm("Delete this milestone?")) {
           adminData.goals.splice(idx, 1);
           renderAdminGoals();
-          await syncChanges("Goal removed.");
+          await syncChanges("Milestone removed.");
         }
       });
     });
@@ -417,12 +431,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     addBtn.addEventListener("click", async () => {
       const title = getVal("newGoalTitle");
-      const category = getVal("newGoalCategory") || "Personal Milestone";
-      const progress = Math.min(100, Math.max(0, parseInt(getVal("newGoalProgress") || "50", 10)));
+      const category = getVal("newGoalCategory") || "Academic Milestone";
+      const progress = Math.min(100, Math.max(0, parseInt(getVal("newGoalProgress") || "50", 10) || 0));
       const reflection = getVal("newGoalReflection") || "";
 
       if (!title) {
-        showToast("Please enter a goal title.");
+        showToast("Please enter a milestone title.");
         return;
       }
 
@@ -431,7 +445,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         title,
         category,
         progress,
-        status: progress === 100 ? "Achieved" : "In Progress",
+        status: progress === 100 ? "Completed" : "In Progress",
         reflection
       };
 
@@ -442,7 +456,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       setVal("newGoalReflection", "");
 
       renderAdminGoals();
-      await syncChanges("New life goal tracked!");
+      await syncChanges("Milestone saved.");
     });
   }
 
@@ -457,13 +471,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     items.forEach((p, index) => {
       const item = document.createElement("div");
-      item.className = "p-4 rounded-2xl bg-espresso-950 border border-white/10 flex items-center justify-between gap-4";
+      item.className = "p-4 rounded-xl bg-midnight-800 border border-slate-800 flex items-center justify-between gap-4";
       item.innerHTML = `
-        <div class="space-y-1">
-          <span class="font-mono text-xs text-terracotta-400">${escapeHTML(p.tag || "")}</span>
-          <h4 class="font-editorial text-lg text-parchment-50 font-semibold">${escapeHTML(p.title)}</h4>
+        <div class="space-y-1 min-w-0">
+          <span class="font-mono text-xs text-sky-400">${escapeHTML(p.tag || "")}</span>
+          <h4 class="text-sm sm:text-base text-slate-100 font-semibold truncate">${escapeHTML(p.title)}</h4>
         </div>
-        <button type="button" data-del-port="${index}" class="px-3 py-1.5 rounded-lg bg-red-900/40 hover:bg-red-800 border border-red-500/30 text-red-300 text-xs transition">Delete</button>
+        <button type="button" data-del-port="${index}" class="btn-anim px-3 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/70 border border-red-500/30 text-red-300 text-xs font-medium shrink-0">Delete</button>
       `;
       list.appendChild(item);
     });
@@ -486,11 +500,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     addBtn.addEventListener("click", async () => {
       const title = getVal("newPortTitle");
-      const tag = getVal("newPortTag") || "Full-Stack & Data";
+      const tag = getVal("newPortTag") || "Statistics & Data";
       const summary = getVal("newPortSummary");
 
       if (!title || !summary) {
-        showToast("Please provide both title and summary.");
+        showToast("Please provide both a project title and summary.");
         return;
       }
 
@@ -498,7 +512,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         id: "port-" + Date.now(),
         title,
         tag,
-        image: "assets/career-tech.jpg",
         summary
       };
 
@@ -509,7 +522,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       setVal("newPortSummary", "");
 
       renderAdminPortfolio();
-      await syncChanges("Portfolio entry added!");
+      await syncChanges("Portfolio project added.");
     });
   }
 
@@ -519,25 +532,25 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function loadAdminGuestbook() {
     const container = document.getElementById("adminGuestbookTableBody");
     if (!container || !window.SarojSupabase) return;
-    container.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-xs text-parchment-200/50">Loading live messages...</td></tr>`;
+    container.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-xs text-slate-500">Loading messages...</td></tr>`;
 
-    const messages = await window.SarojSupabase.fetchGuestbook();
+    const messages = await window.SarojSupabase.fetchGuestbook(currentAdminKey);
     container.innerHTML = "";
 
     if (!messages.length) {
-      container.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-xs text-parchment-200/50">No guestbook messages found.</td></tr>`;
+      container.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-xs text-slate-500">No guestbook messages found.</td></tr>`;
       return;
     }
 
     messages.forEach(msg => {
       const tr = document.createElement("tr");
-      tr.className = "border-b border-white/5 hover:bg-white/[0.02]";
+      tr.className = "hover:bg-midnight-900/50 transition-colors";
       tr.innerHTML = `
-        <td class="p-3 font-semibold text-parchment-50">${escapeHTML(msg.sender_name)}</td>
-        <td class="p-3 font-mono text-xs text-terracotta-400">${escapeHTML(msg.sender_contact || "—")}</td>
-        <td class="p-3 text-sm text-parchment-200/80">${escapeHTML(msg.message)}</td>
-        <td class="p-3 text-right">
-          <button type="button" data-del-gb="${escapeHTML(msg.id)}" class="px-2.5 py-1 rounded bg-red-900/40 hover:bg-red-800 text-red-300 text-xs transition">Delete</button>
+        <td class="p-3.5 font-semibold text-slate-100">${escapeHTML(msg.sender_name)}</td>
+        <td class="p-3.5 font-mono text-xs text-sky-400">${escapeHTML(msg.sender_contact || "—")}</td>
+        <td class="p-3.5 text-sm text-slate-300">${escapeHTML(msg.message)}</td>
+        <td class="p-3.5 text-right">
+          <button type="button" data-del-gb="${escapeHTML(msg.id)}" class="btn-anim px-2.5 py-1 rounded-lg bg-red-950/60 hover:bg-red-900/70 border border-red-500/30 text-red-300 text-xs font-medium">Delete</button>
         </td>
       `;
       container.appendChild(tr);
@@ -547,8 +560,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-del-gb");
         if (confirm("Delete this message permanently from Supabase?")) {
-          await window.SarojSupabase.deleteGuestbookMessage(id, currentAdminKey);
-          showToast("Message deleted from Supabase.");
+          const ok = await window.SarojSupabase.deleteGuestbookMessage(id, currentAdminKey);
+          showToast(ok ? "Message deleted." : "Could not delete message.");
           loadAdminGuestbook();
         }
       });
@@ -574,9 +587,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       pushBtn.addEventListener("click", async () => {
         pushBtn.disabled = true;
         pushBtn.textContent = "Pushing to Supabase...";
-        await syncChanges("Manual Push Completed: All site content synced live to Supabase!");
+        await syncChanges("Site content synced to Supabase.");
         pushBtn.disabled = false;
-        pushBtn.textContent = "Push Local Data → Supabase";
+        pushBtn.textContent = "Push Local Data to Supabase";
       });
     }
 
@@ -585,9 +598,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         pullBtn.disabled = true;
         pullBtn.textContent = "Pulling from Supabase...";
         await loadCMSData();
-        showToast("Fetched latest live content from Supabase!");
+        showToast("Loaded latest content from Supabase.");
         pullBtn.disabled = false;
-        pullBtn.textContent = "Pull Live Data ← Supabase";
+        pullBtn.textContent = "Pull Live Data from Supabase";
       });
     }
 
@@ -596,7 +609,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const block = document.getElementById("adminSqlBlock");
         if (!block) return;
         navigator.clipboard.writeText(block.textContent).then(() => {
-          showToast("SQL Schema copied to clipboard!");
+          showToast("SQL schema copied to clipboard.");
         });
       });
     }
@@ -605,9 +618,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function syncChanges(successMsg) {
     if (window.SarojSupabase) {
       const res = await window.SarojSupabase.saveContent(adminData, currentAdminKey);
-      showToast(res.message || successMsg);
+      showToast(res.success ? successMsg : (res.message || "Sync failed."));
     } else {
-      showToast("Saved locally (Supabase not connected)");
+      showToast("Saved locally (Supabase unavailable).");
     }
   }
 
@@ -640,20 +653,5 @@ document.addEventListener("DOMContentLoaded", async () => {
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#039;");
-  }
-
-  function sanitizeUrl(url) {
-    if (!url || typeof url !== "string") return "#";
-    const trimmed = url.trim();
-    if (/^(javascript|vbscript|data):/i.test(trimmed)) {
-      return "#";
-    }
-    if (/^(https?:|mailto:|tel:|\/|#)/i.test(trimmed)) {
-      return trimmed;
-    }
-    if (!/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
-      return trimmed;
-    }
-    return "#";
   }
 });

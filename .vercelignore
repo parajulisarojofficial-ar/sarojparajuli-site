@@ -1,6 +1,20 @@
 server.js
 .git
 .env
-.env.production.local
+.env.*
 deploy.ps1
+README.md
 README-DEPLOYMENT.md
+WEBSITE_AUDIT_AND_REFINEMENTS.md
+supabase/
+scripts/
+blogs/README.md
+blogs/BLOG_TEMPLATE.html
+Passport sized photo.jpg
+assets/gallery/
+assets/hero-life.jpg
+assets/featured-dispatch.jpg
+assets/goals-adventure.jpg
+assets/career-tech.jpg
+assets/music-session-1.jpg
+assets/music-session-2.jpg

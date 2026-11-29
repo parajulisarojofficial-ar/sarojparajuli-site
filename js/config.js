@@ -13,7 +13,6 @@ window.SAROJ_CONFIG = {
   STORAGE_KEY_THEME: "saroj_site_theme_v2",
   STORAGE_KEY_FONT_SIZE: "saroj_site_font_size_v2",
   STORAGE_KEY_ADMIN_TOKEN: "saroj_admin_session_v2",
-  STORAGE_KEY_SB_CONFIG: "saroj_sb_custom_config_v2",
 
   // Domain Metadata
   DOMAIN: "sarojparajuli.com.np",

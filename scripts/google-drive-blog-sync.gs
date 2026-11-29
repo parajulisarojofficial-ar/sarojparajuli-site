@@ -6,7 +6,8 @@
 const SYNC_CONFIG = {
   FOLDER_NAME: "Saroj Blogs - Personal",
   WEBHOOK_URL: "https://sarojparajuli.com.np/api/sync-blog",
-  SYNC_SECRET_KEY: "saroj_cms_pass_2026",
+  // Store SYNC_SECRET_KEY in Apps Script -> Project Settings -> Script Properties
+  SYNC_SECRET_KEY: PropertiesService.getScriptProperties().getProperty("SYNC_SECRET_KEY") || "",
   DEFAULT_CATEGORY: "Personal"
 };
 
