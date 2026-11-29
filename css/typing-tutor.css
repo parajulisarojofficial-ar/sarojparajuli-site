@@ -1,0 +1,414 @@
+/* ==========================================================================
+   SUPER TYPIST — Embedded Typing Tutor Stylesheet
+   Matches sarojparajuli.com.np Slate & Deep Sky Design System (Dark + Light)
+   ========================================================================== */
+
+:root {
+  --tt-pinky: #f43f5e;
+  --tt-pinky-soft: rgba(244, 63, 94, 0.16);
+  --tt-ring: #f59e0b;
+  --tt-ring-soft: rgba(245, 158, 11, 0.16);
+  --tt-middle: #10b981;
+  --tt-middle-soft: rgba(16, 185, 129, 0.16);
+  --tt-index: #38bdf8;
+  --tt-index-soft: rgba(56, 189, 248, 0.16);
+  --tt-thumb: #a78bfa;
+  --tt-thumb-soft: rgba(167, 139, 250, 0.16);
+
+  --tt-stage-bg: #0b111e;
+  --tt-stage-border: rgba(148, 163, 184, 0.18);
+  --tt-key-bg: #131d30;
+  --tt-key-border: rgba(148, 163, 184, 0.2);
+  --tt-key-shadow: 0 3px 0 rgba(2, 6, 23, 0.72);
+  --tt-key-text: #e2e8f0;
+  --tt-key-muted: #64748b;
+  --tt-char-pending: #64748b;
+  --tt-char-done: #34d399;
+  --tt-char-err-bg: rgba(244, 63, 94, 0.24);
+  --tt-char-err-text: #fda4af;
+  --tt-char-cur-bg: rgba(56, 189, 248, 0.22);
+  --tt-char-cur-text: #f8fafc;
+}
+
+html[data-theme="light"] {
+  --tt-pinky: #e11d48;
+  --tt-pinky-soft: rgba(225, 29, 72, 0.11);
+  --tt-ring: #d97706;
+  --tt-ring-soft: rgba(217, 119, 6, 0.12);
+  --tt-middle: #059669;
+  --tt-middle-soft: rgba(5, 150, 105, 0.11);
+  --tt-index: #0284c7;
+  --tt-index-soft: rgba(2, 132, 199, 0.11);
+  --tt-thumb: #7c3aed;
+  --tt-thumb-soft: rgba(124, 58, 237, 0.11);
+
+  --tt-stage-bg: #f8fafc;
+  --tt-stage-border: #cbd5e1;
+  --tt-key-bg: #ffffff;
+  --tt-key-border: #cbd5e1;
+  --tt-key-shadow: 0 3px 0 #cbd5e1;
+  --tt-key-text: #0f172a;
+  --tt-key-muted: #94a3b8;
+  --tt-char-pending: #94a3b8;
+  --tt-char-done: #059669;
+  --tt-char-err-bg: rgba(225, 29, 72, 0.14);
+  --tt-char-err-text: #be123c;
+  --tt-char-cur-bg: rgba(2, 132, 199, 0.16);
+  --tt-char-cur-text: #0f172a;
+}
+
+/* Sub-view transitions */
+.tt-view-pane.hidden,
+.tt-modal.hidden {
+  display: none !important;
+}
+
+.tt-view-pane:not(.hidden) {
+  animation: sectionFadeIn 0.2s var(--ease-modal) forwards;
+}
+
+/* Finger Color Swatches */
+.tt-swatch {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+.tt-swatch-pinky { background: var(--tt-pinky); }
+.tt-swatch-ring { background: var(--tt-ring); }
+.tt-swatch-middle { background: var(--tt-middle); }
+.tt-swatch-index { background: var(--tt-index); }
+.tt-swatch-thumb { background: var(--tt-thumb); }
+
+/* Typing Stage */
+.tt-stage {
+  position: relative;
+  background: var(--tt-stage-bg);
+  border: 1.5px solid var(--tt-stage-border);
+  border-radius: 1rem;
+  padding: 1.5rem 1.75rem;
+  cursor: text;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  user-select: none;
+}
+
+.tt-stage:hover,
+.tt-stage.is-focused {
+  border-color: var(--sky-accent);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+}
+
+.tt-stage.is-shaking {
+  animation: ttShake 0.22s ease;
+}
+
+@keyframes ttShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.tt-lines {
+  font-family: var(--font-mono);
+  font-size: clamp(1.125rem, 2.2vw, 1.5rem);
+  line-height: 1.95;
+  letter-spacing: 0.02em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.tt-line {
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.tt-char {
+  display: inline-block;
+  min-width: 0.56ch;
+  border-radius: 0.25rem;
+  padding: 0 0.05em;
+  color: var(--tt-char-pending);
+  transition: background-color 0.08s ease, color 0.08s ease;
+}
+
+.tt-char.is-done {
+  color: var(--tt-char-done);
+}
+
+.tt-char.is-error {
+  background: var(--tt-char-err-bg);
+  color: var(--tt-char-err-text);
+  text-decoration: underline wavy var(--tt-pinky);
+}
+
+.tt-char.is-current {
+  background: var(--tt-char-cur-bg);
+  color: var(--tt-char-cur-text);
+  box-shadow: inset 0 -2.5px 0 var(--sky-accent);
+}
+
+.tt-char.is-current.is-wrong-flash {
+  background: var(--tt-char-err-bg);
+  color: var(--tt-char-err-text);
+  box-shadow: inset 0 -2.5px 0 var(--tt-pinky);
+}
+
+.tt-char.is-space.is-current::after,
+.tt-char.is-space.is-error::after {
+  content: "·";
+  opacity: 0.7;
+}
+
+.tt-mobile-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  top: 0;
+  left: 0;
+}
+
+/* Interactive Finger-Map Keyboard */
+.tt-keyboard-wrap {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.tt-keyboard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  min-width: 600px;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.tt-kb-row {
+  display: flex;
+  justify-content: center;
+  gap: 0.38rem;
+}
+
+.tt-key {
+  position: relative;
+  height: 2.85rem;
+  min-width: 2.85rem;
+  flex: 1 1 0;
+  max-width: 3.7rem;
+  border-radius: 0.55rem;
+  background: var(--tt-key-bg);
+  border: 1.5px solid var(--tt-key-border);
+  box-shadow: var(--tt-key-shadow);
+  color: var(--tt-key-text);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.12s ease, background-color 0.12s ease, opacity 0.15s ease;
+  user-select: none;
+}
+
+.tt-key .tt-key-shift {
+  font-size: 0.6rem;
+  opacity: 0.6;
+  position: absolute;
+  top: 0.24rem;
+  left: 0.34rem;
+  font-weight: 500;
+}
+
+.tt-key.w-back {
+  flex: 1.7 1 0;
+  max-width: 6rem;
+  font-size: 0.72rem;
+}
+
+.tt-key.w-shift {
+  flex: 1.8 1 0;
+  max-width: 6.4rem;
+  font-size: 0.7rem;
+}
+
+.tt-key.w-space {
+  flex: 1 1 100%;
+  max-width: 22rem;
+  height: 2.55rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Home-row tactile bump indicator on F and J */
+.tt-key.has-bump::after {
+  content: "";
+  position: absolute;
+  bottom: 0.26rem;
+  width: 0.8rem;
+  height: 2.5px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.72;
+}
+
+/* Finger Color Accents + Mastery States (Bright=New, Soft=Learned, Grey=Upcoming) */
+.tt-key.state-upcoming {
+  opacity: 0.42;
+  color: var(--tt-key-muted);
+}
+
+.tt-key.state-learned.finger-pinky { background: var(--tt-pinky-soft); border-color: color-mix(in srgb, var(--tt-pinky) 38%, transparent); }
+.tt-key.state-learned.finger-ring { background: var(--tt-ring-soft); border-color: color-mix(in srgb, var(--tt-ring) 38%, transparent); }
+.tt-key.state-learned.finger-middle { background: var(--tt-middle-soft); border-color: color-mix(in srgb, var(--tt-middle) 38%, transparent); }
+.tt-key.state-learned.finger-index { background: var(--tt-index-soft); border-color: color-mix(in srgb, var(--tt-index) 38%, transparent); }
+.tt-key.state-learned.finger-thumb { background: var(--tt-thumb-soft); border-color: color-mix(in srgb, var(--tt-thumb) 38%, transparent); }
+
+.tt-key.state-new.finger-pinky { background: color-mix(in srgb, var(--tt-pinky) 28%, var(--tt-key-bg)); border-color: var(--tt-pinky); border-top-width: 3px; }
+.tt-key.state-new.finger-ring { background: color-mix(in srgb, var(--tt-ring) 28%, var(--tt-key-bg)); border-color: var(--tt-ring); border-top-width: 3px; }
+.tt-key.state-new.finger-middle { background: color-mix(in srgb, var(--tt-middle) 28%, var(--tt-key-bg)); border-color: var(--tt-middle); border-top-width: 3px; }
+.tt-key.state-new.finger-index { background: color-mix(in srgb, var(--tt-index) 28%, var(--tt-key-bg)); border-color: var(--tt-index); border-top-width: 3px; }
+.tt-key.state-new.finger-thumb { background: color-mix(in srgb, var(--tt-thumb) 28%, var(--tt-key-bg)); border-color: var(--tt-thumb); border-top-width: 3px; }
+
+/* Active next target key */
+.tt-key.is-target,
+.tt-key.is-shift-target {
+  opacity: 1 !important;
+  background: var(--sky-accent) !important;
+  border-color: var(--sky-accent) !important;
+  color: #05080f !important;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 rgba(2, 132, 199, 0.45), 0 0 18px rgba(56, 189, 248, 0.35);
+}
+
+html[data-theme="light"] .tt-key.is-target,
+html[data-theme="light"] .tt-key.is-shift-target {
+  color: #ffffff !important;
+}
+
+.tt-key.is-pressed {
+  transform: translateY(2px) !important;
+  box-shadow: 0 1px 0 rgba(2, 6, 23, 0.5) !important;
+}
+
+.tt-key.is-wrong {
+  opacity: 1 !important;
+  background: var(--tt-pinky) !important;
+  border-color: var(--tt-pinky) !important;
+  color: #ffffff !important;
+}
+
+/* Focus Mode (Zero ancestor containing-block interference) */
+body.tt-body-focus #siteHeader,
+body.tt-body-focus > footer {
+  display: none !important;
+}
+
+body.tt-body-focus #section-extras {
+  animation: none !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+.tt-focus-active {
+  position: fixed;
+  inset: 0;
+  margin: 0 !important;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 65;
+  overflow-y: auto;
+  background: var(--bg-primary);
+  padding: 1.25rem;
+}
+
+.tt-focus-active .tt-focus-inner {
+  max-width: 68rem;
+  margin: 0 auto;
+}
+
+/* Star Ratings */
+.tt-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.tt-star-filled {
+  color: #f59e0b;
+}
+
+.tt-star-empty {
+  color: var(--text-muted);
+  opacity: 0.35;
+}
+
+/* Certificate Card Styling */
+.tt-certificate {
+  position: relative;
+  border: 2px solid var(--sky-accent);
+  border-radius: 1.25rem;
+  padding: 2rem 1.75rem;
+  background: var(--bg-card);
+  box-shadow: inset 0 0 0 6px var(--bg-card), inset 0 0 0 7px var(--border-hover);
+}
+
+/* Printable Progress Report & Certificate Rules */
+@media print {
+  body[data-print-target] > header,
+  body[data-print-target] > footer,
+  body[data-print-target] #toastNotification,
+  body[data-print-target] #extrasHubView,
+  body[data-print-target] .tt-no-print,
+  body[data-print-target] #ttAuthModal {
+    display: none !important;
+  }
+
+  body[data-print-target] {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  body[data-print-target] .site-section:not(#section-extras) {
+    display: none !important;
+  }
+
+  body[data-print-target="certificate"] #ttReportPrintable {
+    display: none !important;
+  }
+
+  body[data-print-target="report"] #ttCertificatePrintable {
+    display: none !important;
+  }
+
+  body[data-print-target] .tt-certificate,
+  body[data-print-target] #ttReportPrintable {
+    border-color: #0284c7 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+  }
+
+  body[data-print-target] * {
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .tt-stage {
+    padding: 1rem 1rem;
+  }
+  .tt-key {
+    height: 2.4rem;
+    min-width: 2.25rem;
+    font-size: 0.78rem;
+  }
+}

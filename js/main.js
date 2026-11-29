@@ -81,9 +81,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // --------------------------------------------------------------------------
-  // 2. MAIN NAVIGATION (6 Core Tabs + Responsive Mobile/Tablet Drawer)
+  // 2. MAIN NAVIGATION (7 Core Tabs + Responsive Mobile/Tablet Drawer)
   // --------------------------------------------------------------------------
-  const VALID_TABS = ["home", "about", "blogs", "music", "career", "contact"];
+  const VALID_TABS = ["home", "about", "blogs", "music", "career", "extras", "contact"];
   const mobileMenuBtn = document.getElementById("mobileMenuBtn");
   const mobileDrawer = document.getElementById("mobileMenuDrawer");
   const mobileMenuOpenIcon = document.getElementById("mobileMenuOpenIcon");
@@ -154,6 +154,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       setTimeout(() => {
         window.SarojAnalytics.init();
       }, 100);
+    }
+
+    // 7. Exit Typing Tutor Focus Mode when leaving Extras tab; clicking Extras tab returns to Hub
+    if (window.SuperTypistApp) {
+      if (targetTab !== "extras" && typeof window.SuperTypistApp.exitFocus === "function") {
+        window.SuperTypistApp.exitFocus();
+      } else if (targetTab === "extras" && updateUrl && typeof window.SuperTypistApp.isOpen === "function" && window.SuperTypistApp.isOpen()) {
+        window.SuperTypistApp.close(false);
+      }
     }
   }
 
@@ -236,6 +245,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const cleanHash = rawHash.toLowerCase();
+    if (cleanHash === "extras/typing-tutor" || rawPath === "extras/typing-tutor") {
+      switchTab("extras", false);
+      if (window.SuperTypistApp && typeof window.SuperTypistApp.open === "function") {
+        window.SuperTypistApp.open(false);
+      }
+      return;
+    }
+
     if (cleanHash && VALID_TABS.includes(cleanHash)) {
       target = cleanHash;
     } else if (rawPath && VALID_TABS.includes(rawPath)) {
@@ -1078,6 +1095,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       activeToastTimer = null;
     }, 3200);
   }
+  window.showSiteToast = showToast;
 
   function escapeHTML(str) {
     if (!str) return "";
