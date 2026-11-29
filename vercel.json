@@ -124,6 +124,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/extras",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/extras/typing-tutor",
+      "destination": "/index.html"
+    },
+    {
       "source": "/contact",
       "destination": "/index.html"
     },

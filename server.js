@@ -104,6 +104,7 @@ app.use(cors({
     }
     return callback(null, false);
   },
+  credentials: true,
   methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'x-admin-key']
 }));
@@ -379,6 +380,12 @@ async function handleDeleteGuestbook(req, res) {
 app.delete('/api/guestbook/:id', adminLimiter, handleDeleteGuestbook);
 app.delete('/api/guestbook', adminLimiter, handleDeleteGuestbook);
 
+// 7. Super Typist Tutor Auth & Cloud Progress Endpoints (Shared Vercel Handlers)
+const typingAuthHandler = require('./api/typing-auth');
+const typingProgressHandler = require('./api/typing-progress');
+app.all('/api/typing-auth', (req, res) => typingAuthHandler(req, res));
+app.all('/api/typing-progress', (req, res) => typingProgressHandler(req, res));
+
 // ----------------------------------------------------------------------------
 // EXPLICIT ALLOWLISTED STATIC ASSETS & PAGE ROUTING (Never expose project root)
 // ----------------------------------------------------------------------------
@@ -407,7 +414,7 @@ app.get(['/admin', '/admin.html'], (req, res) => {
   res.sendFile(path.join(__dirname, 'admin.html'));
 });
 
-app.get(['/', '/index.html', '/about', '/blogs', '/music', '/career', '/contact'], (req, res) => {
+app.get(['/', '/index.html', '/about', '/blogs', '/music', '/career', '/extras', '/extras/typing-tutor', '/contact'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'index.html'));
 });
