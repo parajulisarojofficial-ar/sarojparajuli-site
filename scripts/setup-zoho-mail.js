@@ -12,6 +12,7 @@
  */
 
 const readline = require('readline');
+const { spawnSync } = require('child_process');
 
 const rl = readline.createInterface({
   input: process.stdin,
@@ -120,14 +121,66 @@ async function main() {
     }
   }
 
-  console.log('\n=== Add these Environment Variables in Vercel (Production) ===');
+  console.log('\n=== Zoho Mail Credentials Ready ===');
   console.log(`ZOHO_REGION=${region}`);
   console.log(`ZOHO_FROM_EMAIL=${fromEmail}`);
-  console.log(`ZOHO_CLIENT_ID=${clientId}`);
-  console.log(`ZOHO_CLIENT_SECRET=${clientSecret}`);
-  console.log(`ZOHO_REFRESH_TOKEN=${tokenData.refresh_token}`);
   console.log(`ZOHO_ACCOUNT_ID=${accountId}`);
-  console.log('\nRun: vercel env add <KEY> production (for each key above), then redeploy.\n');
+  console.log('ZOHO_CLIENT_ID / ZOHO_CLIENT_SECRET / ZOHO_REFRESH_TOKEN: [ready in memory]');
+
+  const pushVercel = (await ask('\n[4/4] Save all 6 variables directly to Vercel Production & redeploy now? (y/N): ')).toLowerCase();
+  if (pushVercel === 'y' || pushVercel === 'yes') {
+    const vars = [
+      { key: 'ZOHO_REGION', val: region, sensitive: false },
+      { key: 'ZOHO_FROM_EMAIL', val: fromEmail, sensitive: false },
+      { key: 'ZOHO_ACCOUNT_ID', val: accountId, sensitive: false },
+      { key: 'ZOHO_CLIENT_ID', val: clientId, sensitive: true },
+      { key: 'ZOHO_CLIENT_SECRET', val: clientSecret, sensitive: true },
+      { key: 'ZOHO_REFRESH_TOKEN', val: tokenData.refresh_token, sensitive: true }
+    ];
+
+    let allOk = true;
+    for (const item of vars) {
+      const args = [
+        'env', 'add', item.key,
+        '--environment', 'production',
+        item.sensitive ? '--sensitive' : '--no-sensitive',
+        '--force', '--yes'
+      ];
+      const res = spawnSync('vercel', args, {
+        input: item.val,
+        encoding: 'utf8',
+        shell: true,
+        stdio: ['pipe', 'inherit', 'inherit']
+      });
+      if (res.status !== 0) {
+        console.error(`Failed to add ${item.key} to Vercel.`);
+        allOk = false;
+        break;
+      }
+    }
+
+    if (allOk) {
+      console.log('\nDeploying updated production build to https://sarojparajuli.com.np ...');
+      const dep = spawnSync('vercel', ['--prod', '--yes'], {
+        shell: true,
+        stdio: 'inherit'
+      });
+      if (dep.status === 0) {
+        console.log('\nALL DONE! Live verification emails from ' + fromEmail + ' are now ACTIVE on https://sarojparajuli.com.np!');
+      } else {
+        console.error('\nEnv vars were saved, but deploy failed. Run: vercel --prod --yes');
+      }
+    }
+  } else {
+    console.log('\nManual Vercel commands (if you prefer adding them yourself):');
+    console.log('  vercel env add ZOHO_REGION --environment production --no-sensitive --force --yes');
+    console.log('  vercel env add ZOHO_FROM_EMAIL --environment production --no-sensitive --force --yes');
+    console.log('  vercel env add ZOHO_ACCOUNT_ID --environment production --no-sensitive --force --yes');
+    console.log('  vercel env add ZOHO_CLIENT_ID --environment production --sensitive --force --yes');
+    console.log('  vercel env add ZOHO_CLIENT_SECRET --environment production --sensitive --force --yes');
+    console.log('  vercel env add ZOHO_REFRESH_TOKEN --environment production --sensitive --force --yes');
+    console.log('  vercel --prod --yes\n');
+  }
 
   rl.close();
 }
