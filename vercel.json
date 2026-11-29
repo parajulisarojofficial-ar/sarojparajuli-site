@@ -109,31 +109,31 @@
     },
     {
       "source": "/about",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/blogs",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/music",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/career",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/extras",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/extras/typing-tutor",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/contact",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/api/guestbook/:id",
