@@ -1,11 +1,11 @@
 {
   "homepage": {
-    "badge_text": "Available for Data Analytics & M&E Roles",
+    "badge_text": "Open to Data Analytics & M&E Opportunities",
     "show_badge": true,
-    "greeting": "Hey, I’m",
+    "greeting": "",
     "name": "Saroj Parajuli",
-    "subheadline": "Statistician • Data & M&E Analyst • Acoustic Musician",
-    "bio": "Final-Year B.Sc. Statistics student at Tri-Chandra Multiple Campus (TU), Kathmandu. Specializing in Statistical Modeling, quantitative survey design with KoboToolbox & XLSForm, and data analysis using Python and PostgreSQL.",
+    "subheadline": "B.Sc. Statistics Student · Data & M&E Analyst · Acoustic Guitarist",
+    "bio": "Final-year B.Sc. Statistics student at Tri-Chandra Multiple Campus (Tribhuvan University) in Kathmandu. Focused on statistical modeling, structured field survey design with KoboToolbox & XLSForm, and quantitative analysis in Python and PostgreSQL.",
     "profile_image_url": "assets/passport_photo.jpg",
     "show_cta_buttons": true,
     "cta_primary_text": "View Career & Portfolio",
@@ -22,18 +22,18 @@
     "stat_4_label": "Acoustic Guitar",
     "show_pillars": true,
     "pillar_1_title": "Statistical Analysis & Modeling",
-    "pillar_1_desc": "Hypothesis testing, probability distributions, regression modeling, and translating raw data into interpretable statistical insights.",
+    "pillar_1_desc": "Hypothesis testing, probability distributions, linear regression modeling, and clear statistical reporting from real datasets.",
     "pillar_2_title": "Monitoring & Evaluation (M&E)",
-    "pillar_2_desc": "Digital survey architecture using KoboToolbox, complex XLSForm logic, indicator tracking, and data quality validation.",
-    "pillar_3_title": "Acoustic Music & Voice",
-    "pillar_3_desc": "Acoustic guitar chord arrangements, Nepali folk covers, fingerpicking sessions, and creative audio demos."
+    "pillar_2_desc": "Digital survey design in KoboToolbox and XLSForm with skip logic, indicator tracking, and field data quality checks.",
+    "pillar_3_title": "Acoustic Music",
+    "pillar_3_desc": "Acoustic guitar covers, Nepali folk and pop chord arrangements, and instrumental fingerpicking recordings."
   },
   "profile": {
-    "badge": "Available for Data Analytics & M&E Roles",
-    "headline": "Hey, I’m Saroj Parajuli",
-    "subheadline": "Statistician • Data & M&E Analyst • Acoustic Musician",
-    "bio1": "Final-Year B.Sc. Statistics student at Tri-Chandra Multiple Campus (TU), Kathmandu. Specializing in Statistical Modeling, quantitative survey design with KoboToolbox & XLSForm, and data analysis using Python and PostgreSQL.",
-    "bio2": "Beyond numbers and surveys, my creative anchor is acoustic guitar, fingerpicking, and storytelling.",
+    "badge": "Open to Data Analytics & M&E Opportunities",
+    "headline": "Saroj Parajuli",
+    "subheadline": "B.Sc. Statistics Student · Data & M&E Analyst · Acoustic Guitarist",
+    "bio1": "Final-year B.Sc. Statistics student at Tri-Chandra Multiple Campus (Tribhuvan University) in Kathmandu. Focused on statistical modeling, structured field survey design with KoboToolbox & XLSForm, and quantitative analysis in Python and PostgreSQL.",
+    "bio2": "Alongside statistical and survey work, I play acoustic guitar and publish technical guides and essays.",
     "scopedSkills": "Statistical Modeling, KoboToolbox & XLSForm, Python (Pandas/NumPy), SQL & PostgreSQL, Excel, Supabase, Cloudflare, Vercel"
   },
   "socials": {

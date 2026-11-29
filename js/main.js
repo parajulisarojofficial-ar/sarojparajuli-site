@@ -1,7 +1,7 @@
 /**
  * ============================================================================
- * sarojparajuli.com.np — Master Front-End Application Controller
- * High-Performance, Minimalist, Responsive & Real-Time Supabase Integration
+ * sarojparajuli.com.np — Front-End Application Controller
+ * Theme sync, navigation, Supabase data pipeline, blog reader & guestbook
  * ============================================================================
  */
 
@@ -55,7 +55,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  // Initialize theme
   applyTheme(getPreferredTheme(), false);
 
   if (themeToggleBtn) {
@@ -82,7 +81,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // --------------------------------------------------------------------------
-  // 2. FIXED MAIN NAVIGATION (The 6 Core Tabs)
+  // 2. MAIN NAVIGATION (6 Core Tabs + Responsive Mobile/Tablet Drawer)
   // --------------------------------------------------------------------------
   const VALID_TABS = ["home", "about", "blogs", "music", "career", "contact"];
   const mobileMenuBtn = document.getElementById("mobileMenuBtn");
@@ -109,14 +108,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const cleanTab = (tabId || "home").replace(/^section-/, "").toLowerCase();
     const targetTab = VALID_TABS.includes(cleanTab) ? cleanTab : "home";
 
-    // 1. Hide all sections, display target
+    // 1. Toggle active section visibility
     document.querySelectorAll(".site-section").forEach(sec => sec.classList.add("hidden"));
     const activeSection = document.getElementById("section-" + targetTab);
     if (activeSection) {
       activeSection.classList.remove("hidden");
     }
 
-    // 2. Update desktop nav pills
+    // 2. Update desktop navigation tabs
     document.querySelectorAll(".nav-tab-btn").forEach(btn => {
       const btnTab = btn.getAttribute("data-nav") || btn.getAttribute("data-nav-target") || (btn.getAttribute("href") || "").replace(/^#/, "");
       if (btnTab === targetTab) {
@@ -128,17 +127,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     });
 
-    // 3. Update mobile drawer buttons
+    // 3. Update mobile/tablet drawer buttons
     document.querySelectorAll(".mobile-nav-btn").forEach(btn => {
       const btnTab = btn.getAttribute("data-nav") || btn.getAttribute("data-nav-target") || (btn.getAttribute("href") || "").replace(/^#/, "");
       if (btnTab === targetTab) {
-        btn.className = "mobile-nav-btn btn-anim text-left px-4 py-2.5 rounded-xl text-sm font-semibold bg-sky-600 text-white shadow-sm";
+        btn.className = "mobile-nav-btn btn-anim text-left px-4 py-2.5 rounded-lg text-sm font-semibold bg-sky-600 text-white";
+        btn.setAttribute("aria-current", "page");
       } else {
-        btn.className = "mobile-nav-btn btn-anim text-left px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800";
+        btn.className = "mobile-nav-btn btn-anim text-left px-4 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800";
+        btn.removeAttribute("aria-current");
       }
     });
 
-    // Close mobile drawer if open
     setMobileDrawerOpen(false);
 
     // 4. Update URL hash
@@ -146,10 +146,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       window.history.replaceState(null, "", "#" + targetTab);
     }
 
-    // 5. Smooth scroll to top of view
+    // 5. Smooth scroll to top
     window.scrollTo({ top: 0, behavior: "smooth" });
 
-    // 6. If switching to career, ensure chart is rendered
+    // 6. Initialize Chart.js if opening career tab
     if (targetTab === "career" && window.SarojAnalytics) {
       setTimeout(() => {
         window.SarojAnalytics.init();
@@ -157,10 +157,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  // Expose switchTab globally
   window.switchTab = switchTab;
 
-  // Global event delegation for all tabs and anchor links
+  // Global event delegation for navigation triggers
   document.addEventListener("click", (e) => {
     const navEl = e.target.closest("[data-nav], [data-nav-target], .nav-tab-btn, .mobile-nav-btn, a[href^='#']");
     if (navEl) {
@@ -182,16 +181,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!blogTarget && hash) {
       const match = hash.match(/#(?:blog|story)=([^&]+)/i) || hash.match(/^#blogs\/([^\/&]+)/i);
       if (match) {
-        blogTarget = decodeURIComponent(match[1]);
+        try {
+          blogTarget = decodeURIComponent(match[1]);
+        } catch (e) {
+          blogTarget = match[1];
+        }
       }
     }
 
     if (!blogTarget) return;
 
-    // Switch to blogs tab
     switchTab("blogs", false);
 
-    // If siteContent or currentStoriesMap has posts, find it
     const allPosts = (siteContent && Array.isArray(siteContent.posts) && siteContent.posts.length > 0)
       ? siteContent.posts
       : Object.values(currentStoriesMap);
@@ -199,7 +200,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!allPosts || allPosts.length === 0) return;
 
     const targetLower = blogTarget.toLowerCase();
-    const found = allPosts.find(p => 
+    const found = allPosts.find(p =>
       (p.id && String(p.id).toLowerCase() === targetLower) ||
       (p.slug && String(p.slug).toLowerCase() === targetLower) ||
       (p.title && p.title.toLowerCase() === targetLower)
@@ -209,32 +210,27 @@ document.addEventListener("DOMContentLoaded", async () => {
       const prefSec = typeof found.preferred_section === "number"
         ? found.preferred_section
         : (found.blog_type === "personal" || (found.category && found.category.toLowerCase() === "personal") ? 0 : 1);
-      
-      if (typeof switchBlogTab === "function") {
-        switchBlogTab(prefSec === 0 ? "personal" : "tech");
-      }
+
+      switchBlogTab(prefSec === 0 ? "personal" : "tech");
 
       if (found.has_static_html && found.url) {
-        const card = document.querySelector(`a[href*="${found.url}"]`) || document.querySelector(`[data-blog-url*="${found.url}"]`);
+        const card = document.querySelector(`a[href*="${CSS.escape(found.url)}"]`);
         if (card) {
           card.scrollIntoView({ behavior: "smooth", block: "center" });
         }
-      } else if (typeof openStoryModal === "function") {
+      } else {
         openStoryModal(found);
       }
     }
   }
 
-  // Handle Initial URL Hash & Back/Forward buttons
   function handleUrlHash() {
     let target = "";
     const rawHash = (window.location.hash || "").replace(/^#/, "").trim();
     const rawPath = (window.location.pathname || "").replace(/^\//, "").trim().toLowerCase();
 
-    // Check if the hash is targeting a specific blog
     if (rawHash.toLowerCase().startsWith("blog=") || rawHash.toLowerCase().startsWith("story=") || rawHash.toLowerCase().startsWith("blogs/")) {
-      target = "blogs";
-      switchTab(target, false);
+      switchTab("blogs", false);
       checkAndOpenSharedBlog();
       return;
     }
@@ -255,7 +251,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   window.addEventListener("hashchange", handleUrlHash);
 
   // --------------------------------------------------------------------------
-  // 3. SUB-TAB CONTROLLER FOR CAREER & PORTFOLIO
+  // 3. SUB-TAB CONTROLLERS (Career & Blogs)
   // --------------------------------------------------------------------------
   const subtabButtons = document.querySelectorAll("[data-subtab]");
   const subtabPanes = document.querySelectorAll(".career-subtab-pane");
@@ -263,16 +259,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   function switchSubtab(subtabId) {
     subtabPanes.forEach(pane => pane.classList.add("hidden"));
     const activePane = document.getElementById("subtab-content-" + subtabId);
-    if (activePane) {
-      activePane.classList.remove("hidden");
-    }
+    if (activePane) activePane.classList.remove("hidden");
 
     subtabButtons.forEach(btn => {
-      if (btn.getAttribute("data-subtab") === subtabId) {
-        btn.classList.add("active");
-      } else {
-        btn.classList.remove("active");
-      }
+      const active = btn.getAttribute("data-subtab") === subtabId;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
     });
 
     if (subtabId === "projects" && window.SarojAnalytics) {
@@ -284,37 +276,28 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   subtabButtons.forEach(btn => {
     btn.addEventListener("click", () => {
-      const subtab = btn.getAttribute("data-subtab");
-      switchSubtab(subtab);
+      switchSubtab(btn.getAttribute("data-subtab"));
     });
   });
 
-  // --------------------------------------------------------------------------
-  // 3B. SUB-TAB CONTROLLER FOR BLOGS & PUBLICATIONS (Tech vs Personal)
-  // --------------------------------------------------------------------------
   const blogTabButtons = document.querySelectorAll("[data-blog-tab]");
   const blogPanes = document.querySelectorAll(".blog-subtab-pane");
 
   function switchBlogTab(tabId) {
     blogPanes.forEach(pane => pane.classList.add("hidden"));
     const activePane = document.getElementById("blogPane-" + tabId);
-    if (activePane) {
-      activePane.classList.remove("hidden");
-    }
+    if (activePane) activePane.classList.remove("hidden");
 
     blogTabButtons.forEach(btn => {
-      if (btn.getAttribute("data-blog-tab") === tabId) {
-        btn.classList.add("active");
-      } else {
-        btn.classList.remove("active");
-      }
+      const active = btn.getAttribute("data-blog-tab") === tabId;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
     });
   }
 
   blogTabButtons.forEach(btn => {
     btn.addEventListener("click", () => {
-      const tabId = btn.getAttribute("data-blog-tab");
-      switchBlogTab(tabId);
+      switchBlogTab(btn.getAttribute("data-blog-tab"));
     });
   });
 
@@ -336,15 +319,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
 
-    // Fallback if empty or disconnected
     if (!siteContent) {
       siteContent = {
         socials: {
           linkedin: "",
-          github: "",
-          facebook: "",
-          instagram: "",
-          whatsapp: "",
+          github: "https://github.com/parajulisarojofficial-ar",
+          facebook: "https://www.facebook.com/sarojparajuli1321?mibextid=ZbWKwL",
+          instagram: "https://www.instagram.com/sarojparajuli.1321",
+          youtube: "https://youtube.com/@sarojparajuli",
+          tiktok: "https://www.tiktok.com/@sarojparajuli.1321",
+          whatsapp: "https://wa.me/parajulisaroj",
           email: "contact@sarojparajuli.com.np",
           email_info: "info@sarojparajuli.com.np",
           email_contact: "contact@sarojparajuli.com.np",
@@ -365,279 +349,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // --------------------------------------------------------------------------
-  // 5A. HERO IMAGE CAROUSEL (10 Relatable Slides, 3s Auto-scroll, Swipe Enabled)
-  // --------------------------------------------------------------------------
-  const DEFAULT_HERO_GALLERY = [
-    {
-      image_url: "assets/passport_photo.jpg",
-      tag: "OFFICIAL PROFILE",
-      caption: "Saroj Parajuli — Statistician & Musician"
-    },
-    {
-      image_url: "assets/gallery/statistical-data-modeling.jpg",
-      tag: "STATISTICAL MODELING",
-      caption: "Probability Models & Python Regression Analytics"
-    },
-    {
-      image_url: "assets/gallery/acoustic-guitar-warm.jpg",
-      tag: "ACOUSTIC JOURNEY",
-      caption: "Acoustic Fingerstyle & Harmonic Compositions"
-    },
-    {
-      image_url: "assets/gallery/data-analytics-dashboard.jpg",
-      tag: "DATA ANALYTICS",
-      caption: "Statistical Significance, Correlation & Insights"
-    },
-    {
-      image_url: "assets/gallery/field-survey-research.jpg",
-      tag: "FIELD RESEARCH",
-      caption: "Quantitative Field Surveys & KoboToolbox Design"
-    },
-    {
-      image_url: "assets/gallery/creative-music-notebook.jpg",
-      tag: "SONGWRITING",
-      caption: "Acoustic Chords, Tabs & Composition Journal"
-    },
-    {
-      image_url: "assets/gallery/statistics-research-study.jpg",
-      tag: "ACADEMIC RESEARCH",
-      caption: "Inferential Statistics & Research Methodology"
-    },
-    {
-      image_url: "assets/gallery/acoustic-guitar-chords.jpg",
-      tag: "GUITAR SESSIONS",
-      caption: "Nepali Folk & Acoustic Cover Performances"
-    },
-    {
-      image_url: "assets/gallery/field-survey-data.jpg",
-      tag: "M&E SYSTEMS",
-      caption: "Data Collection Frameworks & Quality Monitoring"
-    },
-    {
-      image_url: "assets/gallery/kathmandu-valley-golden.jpg",
-      tag: "KATHMANDU VALLEY",
-      caption: "Fieldwork Horizons & Creative Inspiration"
-    }
-  ];
-
-  let heroCarouselTimer = null;
-  let heroCarouselInitialized = false;
-
-  function initHeroCarousel(galleryImages) {
-    const track = document.getElementById("heroCarouselTrack");
-    const frame = document.getElementById("heroCarouselFrame");
-    const prevBtn = document.getElementById("carouselPrevBtn");
-    const nextBtn = document.getElementById("carouselNextBtn");
-    const counterEl = document.getElementById("carouselCounter");
-    const tagEl = document.getElementById("carouselSlideTag");
-    const captionEl = document.getElementById("carouselSlideCaption");
-    const dotsContainer = document.getElementById("carouselDots");
-    const progressBar = document.getElementById("carouselProgressBar");
-
-    if (!track || !frame) return;
-
-    let slides = DEFAULT_HERO_GALLERY;
-    if (galleryImages && Array.isArray(galleryImages) && galleryImages.length > 0) {
-      slides = galleryImages.map((img, i) => {
-        if (typeof img === "string") {
-          return {
-            image_url: img,
-            tag: i === 0 ? "OFFICIAL PROFILE" : `PORTFOLIO ${i + 1}`,
-            caption: i === 0 ? "Saroj Parajuli" : `Featured Visual ${i + 1}`
-          };
-        }
-        return {
-          image_url: img.image_url || img.url || img.src || "assets/passport_photo.jpg",
-          tag: img.tag || img.category || "GALLERY",
-          caption: img.caption || img.title || "Saroj Parajuli"
-        };
-      });
-    }
-
-    const total = slides.length;
-    let currentIndex = 0;
-
-    // Render slides into track
-    track.innerHTML = slides.map((slide, idx) => `
-      <div class="carousel-slide ${idx === 0 ? 'is-active' : ''} flex-shrink-0 w-full aspect-[4/5] relative overflow-hidden bg-slate-900 select-none">
-        <img src="${escapeHTML(slide.image_url)}" alt="${escapeHTML(slide.caption || 'Saroj Parajuli')}" class="w-full h-full object-cover pointer-events-none select-none" loading="${idx === 0 ? 'eager' : 'lazy'}" onerror="this.onerror=null; this.src='assets/passport_photo.jpg';">
-      </div>
-    `).join("");
-
-    // Render navigation dots
-    if (dotsContainer) {
-      dotsContainer.innerHTML = slides.map((_, idx) => `
-        <button type="button" class="carousel-dot ${idx === 0 ? 'active' : ''}" data-dot-idx="${idx}" aria-label="Go to slide ${idx + 1}"></button>
-      `).join("");
-
-      dotsContainer.querySelectorAll(".carousel-dot").forEach(dot => {
-        dot.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const target = parseInt(dot.getAttribute("data-dot-idx"), 10);
-          if (!isNaN(target)) {
-            goTo(target);
-            restartTimer();
-          }
-        });
-      });
-    }
-
-    function resetProgressBar() {
-      if (!progressBar) return;
-      progressBar.classList.remove("carousel-progress-fill");
-      void progressBar.offsetWidth;
-      progressBar.classList.add("carousel-progress-fill");
-    }
-
-    function updateSlideUI(idx) {
-      const item = slides[idx];
-      if (counterEl) counterEl.textContent = `${idx + 1} / ${total}`;
-      if (tagEl && item.tag) tagEl.textContent = item.tag;
-      if (captionEl && item.caption) captionEl.textContent = item.caption;
-
-      track.querySelectorAll(".carousel-slide").forEach((slideEl, sIdx) => {
-        slideEl.classList.toggle("is-active", sIdx === idx);
-      });
-
-      if (dotsContainer) {
-        const dots = dotsContainer.querySelectorAll(".carousel-dot");
-        dots.forEach((dot, dIdx) => {
-          dot.classList.toggle("active", dIdx === idx);
-        });
-      }
-      resetProgressBar();
-    }
-
-    function goTo(idx) {
-      if (idx < 0) idx = total - 1;
-      if (idx >= total) idx = 0;
-      currentIndex = idx;
-      track.style.transform = `translateX(-${currentIndex * 100}%)`;
-      updateSlideUI(currentIndex);
-    }
-
-    function next() {
-      goTo(currentIndex + 1);
-    }
-
-    function prev() {
-      goTo(currentIndex - 1);
-    }
-
-    function startTimer() {
-      stopTimer();
-      heroCarouselTimer = setInterval(next, 3000);
-    }
-
-    function stopTimer() {
-      if (heroCarouselTimer) {
-        clearInterval(heroCarouselTimer);
-        heroCarouselTimer = null;
-      }
-    }
-
-    function restartTimer() {
-      startTimer();
-    }
-
-    if (!heroCarouselInitialized) {
-      heroCarouselInitialized = true;
-
-      if (prevBtn) {
-        prevBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          prev();
-          restartTimer();
-        });
-      }
-
-      if (nextBtn) {
-        nextBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          next();
-          restartTimer();
-        });
-      }
-
-      frame.addEventListener("keydown", (e) => {
-        if (e.key === "ArrowLeft") {
-          e.preventDefault();
-          prev();
-          restartTimer();
-        } else if (e.key === "ArrowRight") {
-          e.preventDefault();
-          next();
-          restartTimer();
-        }
-      });
-
-      frame.addEventListener("mouseenter", stopTimer);
-      frame.addEventListener("mouseleave", startTimer);
-
-      // Touch swipe & mouse drag gestures
-      let touchStartX = 0;
-      let touchDiffX = 0;
-      let isSwiping = false;
-
-      function onStart(e) {
-        stopTimer();
-        isSwiping = true;
-        touchStartX = e.type.startsWith("touch") ? e.touches[0].clientX : e.clientX;
-        touchDiffX = 0;
-      }
-
-      function onMove(e) {
-        if (!isSwiping) return;
-        const currentX = e.type.startsWith("touch") ? e.touches[0].clientX : e.clientX;
-        touchDiffX = currentX - touchStartX;
-      }
-
-      function onEnd() {
-        if (!isSwiping) return;
-        isSwiping = false;
-        const threshold = 40;
-        if (touchDiffX < -threshold) {
-          next();
-        } else if (touchDiffX > threshold) {
-          prev();
-        }
-        restartTimer();
-        touchDiffX = 0;
-      }
-
-      frame.addEventListener("touchstart", onStart, { passive: true });
-      frame.addEventListener("touchmove", onMove, { passive: true });
-      frame.addEventListener("touchend", onEnd);
-
-      frame.addEventListener("mousedown", onStart);
-      frame.addEventListener("mousemove", onMove);
-      frame.addEventListener("mouseup", onEnd);
-      frame.addEventListener("mouseleave", () => {
-        if (isSwiping) onEnd();
-        startTimer();
-      });
-    }
-
-    // Set initial slide state & start 3-second cycle
-    goTo(0);
-    startTimer();
-  }
-
-  // Render hero carousel immediately on startup so there is zero empty frame flash
-  initHeroCarousel(DEFAULT_HERO_GALLERY);
-
-  // --------------------------------------------------------------------------
   // 5. HOMEPAGE CONTENT RENDERER (Driven by Supabase 'homepage_content' table)
   // --------------------------------------------------------------------------
   function renderHomepage(home) {
-    // Re-init carousel only if Supabase provides custom gallery slides
-    if (home && Array.isArray(home.gallery_images) && home.gallery_images.length > 0) {
-      initHeroCarousel(home.gallery_images);
-    }
-
     if (!home) return;
 
-    // 1. Badge
+    // 1. Status Eyebrow
     const badgeContainer = document.getElementById("homeBadgeContainer");
     const badgeText = document.getElementById("homeBadgeText");
     if (badgeContainer) {
@@ -649,18 +366,23 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
 
-    // 2. Greeting, Name, Subheadline, Bio
-    const greetingEl = document.getElementById("homeGreeting");
+    // 2. Identity, Subheadline, Bio & Authentic Profile Portrait
     const nameEl = document.getElementById("homeName");
+    const profileNameEl = document.getElementById("heroProfileName");
+    const profileImgEl = document.getElementById("heroProfileImg");
     const subheadlineEl = document.getElementById("homeSubheadline");
     const bioEl = document.getElementById("homeBio");
 
-    if (greetingEl && home.greeting) greetingEl.textContent = home.greeting;
     if (nameEl && home.name) nameEl.textContent = home.name;
+    if (profileNameEl && home.name) profileNameEl.textContent = home.name;
+    if (profileImgEl && home.profile_image_url) {
+      const safeImg = sanitizeUrl(home.profile_image_url);
+      if (safeImg !== "#") profileImgEl.src = safeImg;
+    }
     if (subheadlineEl && home.subheadline) subheadlineEl.textContent = home.subheadline;
     if (bioEl && home.bio) bioEl.textContent = home.bio;
 
-    // 4. CTA Buttons
+    // 3. CTA Buttons
     const ctaContainer = document.getElementById("homeCtaContainer");
     const ctaPrimary = document.getElementById("homeCtaPrimaryText");
     const ctaSecondary = document.getElementById("homeCtaSecondaryText");
@@ -676,71 +398,63 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
 
-    // 5. Subtle Stats Row
+    // 4. Credentials Row
     const statsRow = document.getElementById("homeStatsRow");
     if (statsRow) {
       if (home.show_stats === false) {
         statsRow.classList.add("hidden");
       } else {
         statsRow.classList.remove("hidden");
-        const s1Val = document.getElementById("homeStat1Val");
-        const s1Label = document.getElementById("homeStat1Label");
-        const s2Val = document.getElementById("homeStat2Val");
-        const s2Label = document.getElementById("homeStat2Label");
-        const s3Val = document.getElementById("homeStat3Val");
-        const s3Label = document.getElementById("homeStat3Label");
-        const s4Val = document.getElementById("homeStat4Val");
-        const s4Label = document.getElementById("homeStat4Label");
-
-        if (s1Val && home.stat_1_val) s1Val.textContent = home.stat_1_val;
-        if (s1Label && home.stat_1_label) s1Label.textContent = home.stat_1_label;
-        if (s2Val && home.stat_2_val) s2Val.textContent = home.stat_2_val;
-        if (s2Label && home.stat_2_label) s2Label.textContent = home.stat_2_label;
-        if (s3Val && home.stat_3_val) s3Val.textContent = home.stat_3_val;
-        if (s3Label && home.stat_3_label) s3Label.textContent = home.stat_3_label;
-        if (s4Val && home.stat_4_val) s4Val.textContent = home.stat_4_val;
-        if (s4Label && home.stat_4_label) s4Label.textContent = home.stat_4_label;
+        const setTxt = (id, val) => {
+          const el = document.getElementById(id);
+          if (el && val) el.textContent = val;
+        };
+        setTxt("homeStat1Val", home.stat_1_val);
+        setTxt("homeStat1Label", home.stat_1_label);
+        setTxt("homeStat2Val", home.stat_2_val);
+        setTxt("homeStat2Label", home.stat_2_label);
+        setTxt("homeStat3Val", home.stat_3_val);
+        setTxt("homeStat3Label", home.stat_3_label);
+        setTxt("homeStat4Val", home.stat_4_val);
+        setTxt("homeStat4Label", home.stat_4_label);
       }
     }
 
-    // 6. 3-Pillar Capability Ribbon
+    // 5. 3-Pillar Capability Cards
     const pillarsRow = document.getElementById("homePillarsRow");
     if (pillarsRow) {
       if (home.show_pillars === false) {
         pillarsRow.classList.add("hidden");
       } else {
         pillarsRow.classList.remove("hidden");
-        const p1Title = document.getElementById("homePillar1Title");
-        const p1Desc = document.getElementById("homePillar1Desc");
-        const p2Title = document.getElementById("homePillar2Title");
-        const p2Desc = document.getElementById("homePillar2Desc");
-        const p3Title = document.getElementById("homePillar3Title");
-        const p3Desc = document.getElementById("homePillar3Desc");
-
-        if (p1Title && home.pillar_1_title) p1Title.textContent = home.pillar_1_title;
-        if (p1Desc && home.pillar_1_desc) p1Desc.textContent = home.pillar_1_desc;
-        if (p2Title && home.pillar_2_title) p2Title.textContent = home.pillar_2_title;
-        if (p2Desc && home.pillar_2_desc) p2Desc.textContent = home.pillar_2_desc;
-        if (p3Title && home.pillar_3_title) p3Title.textContent = home.pillar_3_title;
-        if (p3Desc && home.pillar_3_desc) p3Desc.textContent = home.pillar_3_desc;
+        const setTxt = (id, val) => {
+          const el = document.getElementById(id);
+          if (el && val) el.textContent = val;
+        };
+        setTxt("homePillar1Title", home.pillar_1_title);
+        setTxt("homePillar1Desc", home.pillar_1_desc);
+        setTxt("homePillar2Title", home.pillar_2_title);
+        setTxt("homePillar2Desc", home.pillar_2_desc);
+        setTxt("homePillar3Title", home.pillar_3_title);
+        setTxt("homePillar3Desc", home.pillar_3_desc);
       }
     }
   }
 
   // --------------------------------------------------------------------------
-  // 6. SOCIAL MEDIA HANDLES RENDERER
+  // 6. SOCIAL MEDIA & PROFILES RENDERER (Theme-Aware Crisp Inline SVGs)
   // --------------------------------------------------------------------------
   const SOCIAL_ICON_SVGS = {
-    github: `<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>`,
-    linkedin: `<svg class="w-5 h-5 text-[#0A66C2] dark:text-sky-400" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/></svg>`,
-    facebook: `<svg class="w-5 h-5 text-[#1877F2]" fill="currentColor" viewBox="0 0 24 24"><path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z"/></svg>`,
-    instagram: `<svg class="w-5 h-5 text-[#E4405F]" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>`,
-    youtube: `<svg class="w-5 h-5 text-[#FF0000]" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>`,
-    tiktok: `<svg class="w-5 h-5 text-slate-900 dark:text-slate-100" fill="currentColor" viewBox="0 0 24 24"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.24 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>`,
-    whatsapp: `<svg class="w-5 h-5 text-[#25D366]" fill="currentColor" viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0012.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.42a8.225 8.225 0 012.41 5.83c0 4.54-3.7 8.24-8.24 8.24-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.196 8.196 0 01-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24m4.52 11.66c-.25-.13-1.47-.72-1.7-.81-.23-.08-.39-.13-.56.13-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.13-1.06-.39-2.03-1.25-.75-.67-1.26-1.5-1.41-1.75-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.44.13-.14.17-.25.25-.42.08-.17.04-.31-.02-.44-.06-.13-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.44.06-.67.31-.23.25-.88.86-.88 2.1 0 1.24.9 2.44 1.03 2.61.13.17 1.77 2.7 4.29 3.79.6.26 1.07.41 1.44.53.6.19 1.15.16 1.59.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.15-1.18-.06-.12-.22-.19-.47-.32z"/></svg>`,
-    email_info: `<svg class="w-5 h-5 text-sky-600 dark:text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
-    email_contact: `<svg class="w-5 h-5 text-sky-600 dark:text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>`,
-    email_career: `<svg class="w-5 h-5 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>`
+    github: `<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>`,
+    linkedin: `<svg class="w-5 h-5 text-[#0A66C2] dark:text-sky-400" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/></svg>`,
+    facebook: `<svg class="w-5 h-5 text-[#1877F2]" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z"/></svg>`,
+    instagram: `<svg class="w-5 h-5 text-[#E4405F]" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>`,
+    youtube: `<svg class="w-5 h-5 text-[#FF0000]" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>`,
+    tiktok: `<svg class="w-5 h-5 text-slate-900 dark:text-slate-100" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.24 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>`,
+    whatsapp: `<svg class="w-5 h-5 text-[#25D366]" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0012.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.42a8.225 8.225 0 012.41 5.83c0 4.54-3.7 8.24-8.24 8.24-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.196 8.196 0 01-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24m4.52 11.66c-.25-.13-1.47-.72-1.7-.81-.23-.08-.39-.13-.56.13-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.13-1.06-.39-2.03-1.25-.75-.67-1.26-1.5-1.41-1.75-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.44.13-.14.17-.25.25-.42.08-.17.04-.31-.02-.44-.06-.13-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.44.06-.67.31-.23.25-.88.86-.88 2.1 0 1.24.9 2.44 1.03 2.61.13.17 1.77 2.7 4.29 3.79.6.26 1.07.41 1.44.53.6.19 1.15.16 1.59.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.15-1.18-.06-.12-.22-.19-.47-.32z"/></svg>`,
+    email_info: `<svg class="w-5 h-5 text-sky-700 dark:text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
+    email_contact: `<svg class="w-5 h-5 text-sky-700 dark:text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>`,
+    email_career: `<svg class="w-5 h-5 text-sky-700 dark:text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>`
   };
   SOCIAL_ICON_SVGS.email = SOCIAL_ICON_SVGS.email_contact;
 
@@ -751,15 +465,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function buildSocialCard(item, index) {
       const card = document.createElement("div");
-      card.className = "p-4 sm:p-5 rounded-2xl glass-card interactive-card stagger-item group flex items-center justify-between gap-4";
-      card.style.setProperty("--stagger-delay", `${Math.min(index, 9) * 35}ms`);
+      card.className = "p-4 rounded-xl glass-card interactive-card stagger-item group flex items-center justify-between gap-3";
+      card.style.setProperty("--stagger-delay", `${Math.min(index, 9) * 30}ms`);
 
       const platformKey = (item.platform || item.key || "").toLowerCase();
       let iconHtml = SOCIAL_ICON_SVGS[platformKey] || "";
-      if (!iconHtml && item.icon && item.icon.startsWith("http")) {
-        iconHtml = `<img src="${escapeHTML(item.icon)}" alt="${escapeHTML(item.display_name || item.name || platformKey)}" class="w-5 h-5 object-contain">`;
+      if (!iconHtml && item.icon && item.icon.startsWith("https://")) {
+        iconHtml = `<img src="${escapeHTML(sanitizeUrl(item.icon))}" alt="${escapeHTML(item.display_name || item.name || platformKey)}" class="w-5 h-5 object-contain">`;
       } else if (!iconHtml) {
-        iconHtml = `<svg class="w-5 h-5 text-sky-600 dark:text-sky-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg>`;
+        iconHtml = `<svg class="w-5 h-5 text-sky-700 dark:text-sky-400" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg>`;
       }
 
       const rawHref = item.url.startsWith("mailto:") || item.url.startsWith("http")
@@ -768,36 +482,35 @@ document.addEventListener("DOMContentLoaded", async () => {
       const href = sanitizeUrl(rawHref);
 
       card.innerHTML = `
-        <div class="flex items-center gap-3.5 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-midnight-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 flex items-center justify-center shrink-0 group-hover:scale-105 group-hover:border-sky-500/50 transition-all duration-200">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-lg bg-slate-100 dark:bg-midnight-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 flex items-center justify-center shrink-0">
             ${iconHtml}
           </div>
           <div class="min-w-0">
-            <div class="text-sm font-bold text-slate-900 dark:text-slate-100">${escapeHTML(item.display_name || item.name || item.platform)}</div>
-            <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${escapeHTML(item.desc || item.url)}</div>
+            <div class="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-tight">${escapeHTML(item.display_name || item.name || item.platform)}</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-all">${escapeHTML(item.desc || item.url)}</div>
           </div>
         </div>
-        <a href="${escapeHTML(href)}" target="_blank" rel="noopener noreferrer" class="btn-anim px-3.5 py-1.5 rounded-lg bg-sky-600/12 hover:bg-sky-600 text-sky-600 dark:text-sky-400 hover:text-white border border-sky-500/30 text-xs font-semibold shrink-0">Open</a>
+        <a href="${escapeHTML(href)}" target="_blank" rel="noopener noreferrer" class="btn-anim btn-secondary px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-sky-600 dark:bg-midnight-900 dark:hover:bg-sky-600 text-slate-700 dark:text-slate-200 hover:text-white border border-slate-200 dark:border-slate-700/80 hover:border-sky-600 text-xs font-semibold shrink-0">Open</a>
       `;
       return card;
     }
 
-    // Use rich socialLinksList if available from Supabase
     const list = siteContent && siteContent.socialLinksList;
     if (list && Array.isArray(list) && list.length > 0) {
       container.innerHTML = "";
       const descByPlatform = {
-        github: "Code repositories & data scripts",
-        linkedin: "Professional network & endorsements",
-        facebook: "Personal updates & campus network",
-        instagram: "Acoustic clips & campus moments",
-        youtube: "Acoustic covers & recordings",
-        tiktok: "Short acoustic clips & tabs",
-        whatsapp: "Instant chat: @parajulisaroj",
-        email_info: "General info: info@sarojparajuli.com.np",
-        email: "Direct contact: contact@sarojparajuli.com.np",
-        email_contact: "Direct contact: contact@sarojparajuli.com.np",
-        email_career: "Career & roles: career@sarojparajuli.com.np"
+        github: "Code & data scripts",
+        linkedin: "Professional profile",
+        facebook: "Personal updates",
+        instagram: "Photos & clips",
+        youtube: "Acoustic guitar covers",
+        tiktok: "Short acoustic clips",
+        whatsapp: "@parajulisaroj",
+        email_info: "info@sarojparajuli.com.np",
+        email: "contact@sarojparajuli.com.np",
+        email_contact: "contact@sarojparajuli.com.np",
+        email_career: "career@sarojparajuli.com.np"
       };
       let idx = 0;
       list.forEach(item => {
@@ -812,16 +525,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const platforms = [
-      { name: "GitHub", key: "github", url: s.github || "", desc: "Code repositories & data scripts" },
-      { name: "LinkedIn", key: "linkedin", url: s.linkedin || "", desc: "Professional updates & network" },
-      { name: "Facebook", key: "facebook", url: s.facebook || "", desc: "Personal updates & connect" },
-      { name: "Instagram", key: "instagram", url: s.instagram || "", desc: "Photography & acoustic stories" },
-      { name: "YouTube", key: "youtube", url: s.youtube || "", desc: "Acoustic performances & videos" },
-      { name: "TikTok", key: "tiktok", url: s.tiktok || "", desc: "Short acoustic takes & music" },
-      { name: "WhatsApp", key: "whatsapp", url: s.whatsapp || "https://wa.me/parajulisaroj", desc: "Instant chat (@parajulisaroj)" },
-      { name: "Email (For Info)", key: "email_info", url: `mailto:${s.email_info || "info@sarojparajuli.com.np"}`, desc: "For general information & questions" },
-      { name: "Email (For Contact)", key: "email_contact", url: `mailto:${s.email_contact || s.email || "contact@sarojparajuli.com.np"}`, desc: "For direct personal contact & inquiries" },
-      { name: "Email (For Career)", key: "email_career", url: `mailto:${s.email_career || "career@sarojparajuli.com.np"}`, desc: "For career, M&E & data analytics roles" }
+      { name: "GitHub", key: "github", url: s.github || "", desc: "Code & data scripts" },
+      { name: "LinkedIn", key: "linkedin", url: s.linkedin || "", desc: "Professional profile" },
+      { name: "Facebook", key: "facebook", url: s.facebook || "", desc: "Personal updates" },
+      { name: "Instagram", key: "instagram", url: s.instagram || "", desc: "Photos & clips" },
+      { name: "YouTube", key: "youtube", url: s.youtube || "", desc: "Acoustic guitar covers" },
+      { name: "TikTok", key: "tiktok", url: s.tiktok || "", desc: "Short acoustic clips" },
+      { name: "WhatsApp", key: "whatsapp", url: s.whatsapp || "https://wa.me/parajulisaroj", desc: "@parajulisaroj" },
+      { name: "Email (Info)", key: "email_info", url: `mailto:${s.email_info || "info@sarojparajuli.com.np"}`, desc: "info@sarojparajuli.com.np" },
+      { name: "Email (Contact)", key: "email_contact", url: `mailto:${s.email_contact || s.email || "contact@sarojparajuli.com.np"}`, desc: "contact@sarojparajuli.com.np" },
+      { name: "Email (Career)", key: "email_career", url: `mailto:${s.email_career || "career@sarojparajuli.com.np"}`, desc: "career@sarojparajuli.com.np" }
     ];
 
     container.innerHTML = "";
@@ -833,10 +546,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // --------------------------------------------------------------------------
-  // 7. BLOGS SECTION (Dual Categories: Tech Updates & Personal Stories)
+  // 7. BLOGS SECTION (Dual Categories + Sanitized Markdown Reader Modal)
   // --------------------------------------------------------------------------
   const currentStoriesMap = {};
-  let currentOpenStory = null;
+  let lastFocusedBeforeModal = null;
 
   function getBlogShareUrl(post) {
     const base = window.location.origin;
@@ -848,11 +561,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     return `${base}/#blog=${encodeURIComponent(key)}`;
   }
 
+  function sanitizeRenderedMarkdown(html) {
+    if (!window.DOMPurify) return escapeHTML(html);
+    return DOMPurify.sanitize(html, {
+      FORBID_TAGS: ["script", "style", "iframe", "object", "embed", "form", "input", "button"],
+      FORBID_ATTR: ["onerror", "onload", "onclick", "onmouseover"],
+      ALLOW_DATA_ATTR: false
+    });
+  }
+
   function openStoryModal(story) {
     const modal = document.getElementById("personalStoryModal");
     if (!modal || !story) return;
 
-    currentOpenStory = story;
+    lastFocusedBeforeModal = document.activeElement;
     const shareUrl = getBlogShareUrl(story);
     const storyTitle = story.title || "Blog Article";
 
@@ -871,26 +593,33 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const isPersonal = story.preferred_section === 0 || story.blog_type === "personal";
 
-    if (titleEl) titleEl.textContent = story.title || "Blog Article";
+    if (titleEl) titleEl.textContent = storyTitle;
     if (dateEl) dateEl.textContent = story.date || "Recent";
     if (catEl) catEl.textContent = story.category || (isPersonal ? "Personal" : "Tech Updates");
     if (readEl) readEl.textContent = story.read_time || "3 min read";
 
     if (subTitleEl) {
-      subTitleEl.textContent = isPersonal ? "Personal Essay • Saroj Parajuli" : "Technical Article • Saroj Parajuli";
+      subTitleEl.textContent = isPersonal ? "Personal Essay · Saroj Parajuli" : "Technical Article · Saroj Parajuli";
     }
 
     const rawContent = story.content || story.body || story.summary || story.excerpt || "";
     if (contentEl) {
       if (window.marked && typeof window.marked.parse === "function") {
         const parsedHtml = window.marked.parse(rawContent);
-        contentEl.innerHTML = window.DOMPurify ? DOMPurify.sanitize(parsedHtml) : escapeHTML(rawContent);
+        contentEl.innerHTML = sanitizeRenderedMarkdown(parsedHtml);
+        contentEl.querySelectorAll("a[href]").forEach(link => {
+          const safe = sanitizeUrl(link.getAttribute("href"));
+          link.setAttribute("href", safe);
+          if (safe.startsWith("http://") || safe.startsWith("https://")) {
+            link.setAttribute("target", "_blank");
+            link.setAttribute("rel", "noopener noreferrer");
+          }
+        });
       } else {
         contentEl.innerHTML = `<p class="whitespace-pre-wrap">${escapeHTML(rawContent)}</p>`;
       }
     }
 
-    // Update URL hash without scroll jumps
     if (window.history && window.history.replaceState) {
       const slugOrId = story.slug || story.id;
       if (slugOrId) {
@@ -900,6 +629,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     modal.classList.remove("hidden");
     document.body.classList.add("overflow-hidden");
+
+    const closeBtn = document.getElementById("closeStoryModalBtn");
+    if (closeBtn) closeBtn.focus();
   }
 
   function closeStoryModal() {
@@ -907,31 +639,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!modal) return;
     modal.classList.add("hidden");
     document.body.classList.remove("overflow-hidden");
-    currentOpenStory = null;
     if (window.history && window.history.replaceState) {
       window.history.replaceState(null, "", "#blogs");
     }
+    if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
+      lastFocusedBeforeModal.focus();
+      lastFocusedBeforeModal = null;
+    }
   }
 
-  // Bind modal buttons once DOM is loaded
   const closeStoryBtn = document.getElementById("closeStoryModalBtn");
   const closeStoryBottomBtn = document.getElementById("closeStoryModalBottomBtn");
-  const modalShareBtn = document.getElementById("shareStoryModalBtn");
   const storyModalEl = document.getElementById("personalStoryModal");
 
-  if (modalShareBtn) {
-    modalShareBtn.addEventListener("click", (e) => {
-      e.preventDefault();
-      const story = currentOpenStory;
-      if (!story) return;
-      const title = story.title || "Blog Article";
-      const url = getBlogShareUrl(story);
-      if (typeof window.triggerBlogShare === "function") {
-        window.triggerBlogShare({ title, url }, modalShareBtn);
-      }
-    });
-  }
-
+  // Note: #shareStoryModalBtn is handled cleanly once via js/blog-share.js global delegation
   if (closeStoryBtn) closeStoryBtn.addEventListener("click", closeStoryModal);
   if (closeStoryBottomBtn) closeStoryBottomBtn.addEventListener("click", closeStoryModal);
   if (storyModalEl) {
@@ -948,7 +669,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function buildBlogCard(post, index, totalCount, isPersonalPane) {
     const sn = String(totalCount - index).padStart(2, "0");
     const defaultCategory = isPersonalPane ? "Personal" : "Tech Updates";
-    const defaultTitle = isPersonalPane ? "Untitled Personal Story" : "Untitled Article";
+    const defaultTitle = isPersonalPane ? "Untitled Essay" : "Untitled Article";
     const title = post.title || defaultTitle;
     const excerpt = post.summary || post.excerpt || (post.content ? (post.content.slice(0, 160) + "...") : (post.body || ""));
     const category = post.category || defaultCategory;
@@ -961,16 +682,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     const isStatic = Boolean(post.has_static_html && post.url);
 
     const card = document.createElement("article");
-    card.className = "p-5 sm:p-6 rounded-2xl glass-card interactive-card stagger-item border border-slate-200 dark:border-slate-800/80 group flex flex-col md:flex-row items-start md:items-center gap-5 shadow-sm";
-    card.style.setProperty("--stagger-delay", `${Math.min(index, 8) * 45}ms`);
+    card.className = "p-5 sm:p-6 rounded-2xl glass-card interactive-card stagger-item group flex flex-col md:flex-row items-start md:items-center gap-5";
+    card.style.setProperty("--stagger-delay", `${Math.min(index, 8) * 35}ms`);
 
-    const primaryBtnGradient = isPersonalPane
-      ? "bg-gradient-to-r from-sky-600 to-deepblue-600 hover:from-sky-500 hover:to-deepblue-500"
-      : "bg-sky-600 hover:bg-sky-500";
-    const primaryLabel = isPersonalPane ? "Read Story" : (isStatic ? "Read Full Blog" : "Read Article");
+    const primaryLabel = isPersonalPane ? "Read Story" : (isStatic ? "Read Full Article" : "Read Article");
     const primaryIcon = isPersonalPane
-      ? `<svg class="w-4 h-4 transition-transform duration-200 group-hover:scale-105" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>`
-      : `<svg class="w-4 h-4 transform group-hover:translate-x-1 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>`;
+      ? `<svg class="w-4 h-4 btn-icon-scale" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>`
+      : `<svg class="w-4 h-4 btn-icon-right" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>`;
 
     let titleHtml = "";
     let primaryActionHtml = "";
@@ -978,15 +696,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (isStatic) {
       const safePostUrl = escapeHTML(sanitizeUrl(post.url));
       titleHtml = `
-        <h2 class="text-lg sm:text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-100 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors leading-snug">
+        <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 group-hover:text-sky-700 dark:group-hover:text-sky-400 transition-colors leading-snug">
           <a href="${safePostUrl}" class="focus:outline-none hover:underline" title="Read: ${escapeHTML(title)}">
             ${escapeHTML(title)}
           </a>
-        </h2>
+        </h3>
       `;
       primaryActionHtml = `
         <a href="${safePostUrl}"
-           class="btn-anim btn-shimmer flex-1 md:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl ${primaryBtnGradient} text-white font-semibold text-xs tracking-wide shadow-md group-hover:shadow-sky-500/25 group-hover:shadow-lg">
+           class="btn-anim btn-primary flex-1 md:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs whitespace-nowrap">
           ${isPersonalPane ? primaryIcon : ""}
           <span>${primaryLabel}</span>
           ${isPersonalPane ? "" : primaryIcon}
@@ -995,14 +713,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     } else {
       const triggerClass = isPersonalPane ? "read-story" : "read-tech";
       titleHtml = `
-        <h2 class="text-lg sm:text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-100 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors leading-snug cursor-pointer ${triggerClass}-title" data-story-id="${escapeHTML(storyId)}">
+        <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 group-hover:text-sky-700 dark:group-hover:text-sky-400 transition-colors leading-snug cursor-pointer ${triggerClass}-title" data-story-id="${escapeHTML(storyId)}">
           ${escapeHTML(title)}
-        </h2>
+        </h3>
       `;
       primaryActionHtml = `
         <button type="button"
                 data-story-id="${escapeHTML(storyId)}"
-                class="${triggerClass}-btn btn-anim btn-shimmer flex-1 md:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl ${primaryBtnGradient} text-white font-semibold text-xs tracking-wide shadow-md group-hover:shadow-sky-500/25 group-hover:shadow-lg">
+                class="${triggerClass}-btn btn-anim btn-primary flex-1 md:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs whitespace-nowrap">
           ${isPersonalPane ? primaryIcon : ""}
           <span>${primaryLabel}</span>
           ${isPersonalPane ? "" : primaryIcon}
@@ -1010,50 +728,44 @@ document.addEventListener("DOMContentLoaded", async () => {
       `;
     }
 
-    const snBoxClass = isPersonalPane
-      ? "bg-gradient-to-br from-sky-500/10 to-blue-600/15"
-      : "bg-sky-500/10";
     const dateLabel = isPersonalPane ? "Written" : "Posted";
 
     card.innerHTML = `
       <div class="flex-shrink-0 flex items-center gap-3">
-        <div class="flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl ${snBoxClass} border border-sky-500/20 text-sky-600 dark:text-sky-400 font-mono font-extrabold text-base sm:text-lg shadow-sm group-hover:scale-105 group-hover:border-sky-500/40 transition-all duration-200" title="Serial Number">
+        <div class="flex items-center justify-center w-12 h-12 rounded-xl bg-slate-100 dark:bg-midnight-900 border border-slate-200 dark:border-slate-800 text-sky-700 dark:text-sky-400 font-mono font-bold text-sm" title="Article Number">
           ${sn}
         </div>
-        <div class="hidden sm:flex flex-col items-center justify-center px-3.5 py-2 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 text-center min-w-[95px] shadow-sm">
-          <span class="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">${dateLabel}</span>
-          <span class="text-xs font-mono font-bold text-sky-600 dark:text-sky-300 whitespace-nowrap">${escapeHTML(date)}</span>
+        <div class="hidden sm:flex flex-col items-center justify-center px-3 py-2 rounded-xl bg-slate-50 dark:bg-midnight-900 border border-slate-200 dark:border-slate-800 text-center min-w-[96px]">
+          <span class="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">${dateLabel}</span>
+          <span class="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">${escapeHTML(date)}</span>
         </div>
       </div>
 
-      <div class="flex-grow space-y-2.5 min-w-0">
+      <div class="flex-grow space-y-2 min-w-0">
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <span class="badge-sky px-2.5 py-0.5 rounded-full uppercase font-mono font-bold text-[10px] tracking-wider">${escapeHTML(category)}</span>
-          <span class="sm:hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sky-600 dark:text-sky-300 font-mono text-[11px] font-medium">
-            <svg class="w-3 h-3 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-            <span>${escapeHTML(date)}</span>
-          </span>
-          <span class="text-slate-400 dark:text-slate-500 font-mono text-[11px]">•</span>
+          <span class="badge-sky px-2.5 py-0.5 rounded-md uppercase font-mono font-semibold text-[10px] tracking-wider">${escapeHTML(category)}</span>
+          <span class="sm:hidden text-slate-600 dark:text-slate-400 font-mono text-[11px]">${escapeHTML(date)}</span>
+          <span class="text-slate-400 dark:text-slate-600 font-mono text-[11px]">&middot;</span>
           <span class="text-slate-500 dark:text-slate-400 font-mono text-[11px]">${escapeHTML(readTime)}</span>
         </div>
 
         ${titleHtml}
 
-        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
+        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3">
           ${escapeHTML(excerpt)}
         </p>
       </div>
 
-      <div class="flex-shrink-0 w-full md:w-auto pt-3 md:pt-0 border-t border-slate-200 dark:border-slate-800/60 md:border-t-0 flex md:flex-col justify-end">
-        <div class="flex flex-row md:flex-col items-stretch gap-2.5 w-full md:w-auto">
+      <div class="flex-shrink-0 w-full md:w-auto pt-3 md:pt-0 border-t border-slate-200 dark:border-slate-800 md:border-t-0 flex md:flex-col justify-end">
+        <div class="flex flex-row md:flex-col items-stretch gap-2 w-full md:w-auto">
           ${primaryActionHtml}
           <button type="button"
                   data-share-blog
                   data-blog-title="${escapeHTML(title)}"
                   data-blog-url="${escapeHTML(shareUrl)}"
-                  class="share-blog-btn btn-anim inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 hover:border-sky-500/40 text-slate-700 dark:text-slate-200 font-semibold text-xs shadow-sm group/btn"
+                  class="share-blog-btn btn-anim btn-secondary inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-midnight-900 dark:hover:bg-midnight-600 border border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 font-semibold text-xs"
                   title="Share this article">
-            <svg class="w-4 h-4 text-sky-600 dark:text-sky-400 transition-transform duration-200 group-hover/btn:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+            <svg class="w-3.5 h-3.5 text-sky-700 dark:text-sky-400 btn-icon-scale" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
             <span>Share</span>
           </button>
         </div>
@@ -1073,7 +785,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (!posts || !Array.isArray(posts)) posts = [];
 
-    // Deduplicate by slug/id and separate into Tech Updates (1) vs Personal Blogs (0)
     const seenKeys = new Set();
     const personalPosts = [];
     const techPosts = [];
@@ -1094,7 +805,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     });
 
-    // Sort newest first by date when parseable
     const sortByDateDesc = (a, b) => {
       const ta = a.date ? Date.parse(a.date) : NaN;
       const tb = b.date ? Date.parse(b.date) : NaN;
@@ -1107,7 +817,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (techBadge) techBadge.textContent = String(techPosts.length);
     if (personalBadge) personalBadge.textContent = String(personalPosts.length);
 
-    // 1. Render Tech Blogs
     if (techContainer) {
       techContainer.innerHTML = "";
       if (techPosts.length === 0) {
@@ -1129,7 +838,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
 
-    // 2. Render Personal Stories
     if (personalContainer) {
       personalContainer.innerHTML = "";
       if (personalPosts.length === 0) {
@@ -1153,7 +861,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // --------------------------------------------------------------------------
-  // 7. MUSIC GALLERY (YouTube Embeds & Direct Audio Takes)
+  // 8. MUSIC GALLERY (Privacy-Enhanced YouTube Embeds)
   // --------------------------------------------------------------------------
   function extractYouTubeId(url) {
     if (!url) return null;
@@ -1178,7 +886,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     items.forEach((track, index) => {
       const card = document.createElement("div");
       card.className = "p-6 rounded-2xl glass-card interactive-card stagger-item space-y-5 flex flex-col justify-between group";
-      card.style.setProperty("--stagger-delay", `${Math.min(index, 8) * 50}ms`);
+      card.style.setProperty("--stagger-delay", `${Math.min(index, 8) * 40}ms`);
 
       const rawYtId = track.youtube_id || extractYouTubeId(track.youtube_url || track.url);
       const ytId = rawYtId && /^[\w-]{11}$/.test(rawYtId) ? rawYtId : null;
@@ -1187,11 +895,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (ytId) {
         mediaHtml = `
           <div class="video-responsive-container">
-            <iframe 
-              src="https://www.youtube.com/embed/${ytId}" 
-              title="${escapeHTML(track.title)}" 
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
-              allowfullscreen 
+            <iframe
+              src="https://www.youtube-nocookie.com/embed/${ytId}"
+              title="${escapeHTML(track.title)}"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
               loading="lazy">
             </iframe>
           </div>
@@ -1211,21 +920,21 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.innerHTML = `
         <div class="space-y-3.5">
           ${mediaHtml}
-          <div class="flex items-center justify-between text-xs font-mono text-slate-500 dark:text-slate-400 pt-1">
-            <span class="badge-sky px-2.5 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider">${escapeHTML(track.type || "Acoustic Take")}</span>
-            ${track.chords ? `<span class="text-xs font-mono text-sky-600 dark:text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/20">${escapeHTML(track.chords)}</span>` : ""}
+          <div class="flex items-center justify-between gap-2 text-xs font-mono text-slate-500 dark:text-slate-400 pt-1">
+            <span class="badge-sky px-2.5 py-0.5 rounded-md text-[10px] uppercase font-semibold tracking-wider">${escapeHTML(track.type || "Acoustic Cover")}</span>
+            ${track.chords ? `<span class="text-xs font-mono text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-midnight-900 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-800">${escapeHTML(track.chords)}</span>` : ""}
           </div>
-          <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100 group-hover:text-sky-600 dark:group-hover:text-sky-300 transition">${escapeHTML(track.title)}</h3>
-          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHTML(track.description || track.lyric || track.subtitle || "")}</p>
+          <h3 class="music-card-title text-lg font-bold text-slate-900 dark:text-slate-100 group-hover:text-sky-700 dark:group-hover:text-sky-400 transition-colors">${escapeHTML(track.title)}</h3>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">${escapeHTML(track.description || track.lyric || track.subtitle || "")}</p>
         </div>
         ${
           watchUrl
             ? `
-            <div class="pt-3 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between">
-              <a href="${escapeHTML(watchUrl)}" target="_blank" rel="noopener noreferrer" class="btn-anim inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/25 text-xs font-semibold text-sky-600 dark:text-sky-400">
-                <svg class="w-4 h-4 text-red-500" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+            <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <a href="${escapeHTML(watchUrl)}" target="_blank" rel="noopener noreferrer" class="btn-anim btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-midnight-900 dark:hover:bg-midnight-600 border border-slate-200 dark:border-slate-700/80 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <svg class="w-4 h-4 text-red-500" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
                 <span>Watch on YouTube</span>
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                <svg class="w-3.5 h-3.5 btn-icon-diag" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
               </a>
             </div>
             `
@@ -1237,7 +946,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // --------------------------------------------------------------------------
-  // 8. LIVE GUESTBOOK (Direct Supabase Connection)
+  // 9. PUBLIC GUESTBOOK (Privacy-Safe Display + Validation)
   // --------------------------------------------------------------------------
   const guestbookForm = document.getElementById("contactGuestbookForm");
   const guestbookContainer = document.getElementById("guestbookMessagesContainer");
@@ -1258,30 +967,33 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const messages = await window.SarojSupabase.fetchGuestbook();
       if (!messages || messages.length === 0) {
-        guestbookContainer.innerHTML = `<div class="text-center py-6 text-xs text-slate-500">No notes yet. Be the first to leave one!</div>`;
+        guestbookContainer.innerHTML = `<div class="text-center py-6 text-xs text-slate-500">No notes yet. Feel free to leave the first note.</div>`;
         return;
       }
 
       guestbookContainer.innerHTML = "";
       messages.forEach((msg, index) => {
         const item = document.createElement("div");
-        item.className = "p-3.5 rounded-xl bg-slate-50 dark:bg-midnight-900 border border-slate-200 dark:border-slate-800 hover:border-sky-500/30 transition stagger-item space-y-1.5";
-        item.style.setProperty("--stagger-delay", `${Math.min(index, 8) * 35}ms`);
-        
+        item.className = "p-3.5 rounded-xl bg-slate-50 dark:bg-midnight-900 border border-slate-200 dark:border-slate-800 stagger-item space-y-1.5";
+        item.style.setProperty("--stagger-delay", `${Math.min(index, 8) * 30}ms`);
+
         const dateStr = msg.created_at ? new Date(msg.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Recent";
+        const safeContact = window.SarojSupabase && typeof window.SarojSupabase.sanitizePublicContact === "function"
+          ? window.SarojSupabase.sanitizePublicContact(msg.sender_contact)
+          : null;
 
         item.innerHTML = `
-          <div class="flex items-center justify-between text-xs">
-            <span class="font-bold text-slate-900 dark:text-slate-100">${escapeHTML(msg.sender_name)}</span>
-            <span class="text-[11px] font-mono text-slate-500">${escapeHTML(dateStr)}</span>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-slate-900 dark:text-slate-100">${escapeHTML(msg.sender_name)}</span>
+            <span class="text-[11px] font-mono text-slate-500 shrink-0">${escapeHTML(dateStr)}</span>
           </div>
-          ${msg.sender_contact ? `<div class="text-[11px] font-mono text-sky-600 dark:text-sky-400">${escapeHTML(msg.sender_contact)}</div>` : ""}
+          ${safeContact ? `<div class="text-[11px] font-mono text-sky-700 dark:text-sky-400">${escapeHTML(safeContact)}</div>` : ""}
           <p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">${escapeHTML(msg.message)}</p>
         `;
         guestbookContainer.appendChild(item);
       });
     } catch (err) {
-      guestbookContainer.innerHTML = `<div class="text-center py-4 text-xs text-slate-500">Could not refresh guestbook.</div>`;
+      guestbookContainer.innerHTML = `<div class="text-center py-4 text-xs text-slate-500">Unable to load guestbook notes.</div>`;
     }
   }
 
@@ -1293,7 +1005,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     guestbookForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const hp = guestbookForm.querySelector('[name="website_hp"]').value;
-      if (hp) return; // bot detected
+      if (hp) return;
 
       const name = document.getElementById("senderNameInput").value.trim();
       const contact = document.getElementById("senderContactInput").value.trim();
@@ -1302,7 +1014,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const submitText = document.getElementById("guestbookSubmitText");
 
       if (!name || !message) {
-        showToast("Please provide your name and a note.");
+        showToast("Please provide your name and a message.");
         return;
       }
 
@@ -1311,33 +1023,33 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       try {
         await window.SarojSupabase.submitGuestbook(name, contact, message);
-        showToast("Thank you! Your note is published live.");
+        showToast("Thank you. Your note has been published.");
         guestbookForm.reset();
         if (guestbookCharCount) guestbookCharCount.textContent = "0 / 1500";
         await loadGuestbookMessages();
       } catch (err) {
-        showToast("Error saving note: " + err.message);
+        showToast("Could not publish note: " + err.message);
       } finally {
         submitBtn.disabled = false;
-        if (submitText) submitText.textContent = "Publish Note to Guestbook";
+        if (submitText) submitText.textContent = "Publish Note";
       }
     });
   }
 
   // --------------------------------------------------------------------------
-  // 9. COPY EMAIL BUTTON
+  // 10. COPY EMAIL BUTTON
   // --------------------------------------------------------------------------
   const copyEmailBtn = document.getElementById("copyEmailBtn");
   const copyEmailBtnText = document.getElementById("copyEmailBtnText");
   if (copyEmailBtn) {
     copyEmailBtn.addEventListener("click", () => {
       navigator.clipboard.writeText("contact@sarojparajuli.com.np").then(() => {
-        showToast("Copied contact@sarojparajuli.com.np to clipboard!");
-        if (copyEmailBtnText) copyEmailBtnText.textContent = "Copied! ✓";
-        copyEmailBtn.classList.add("ring-2", "ring-emerald-500/50", "border-emerald-500/50");
+        showToast("Copied contact@sarojparajuli.com.np to clipboard.");
+        if (copyEmailBtnText) copyEmailBtnText.textContent = "Email Copied";
+        copyEmailBtn.classList.add("ring-2", "ring-emerald-500/40", "border-emerald-500/40");
         setTimeout(() => {
           if (copyEmailBtnText) copyEmailBtnText.textContent = "Copy Contact Email";
-          copyEmailBtn.classList.remove("ring-2", "ring-emerald-500/50", "border-emerald-500/50");
+          copyEmailBtn.classList.remove("ring-2", "ring-emerald-500/40", "border-emerald-500/40");
         }, 2200);
       }).catch(() => {
         showToast("contact@sarojparajuli.com.np");
@@ -1346,21 +1058,25 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // --------------------------------------------------------------------------
-  // 10. TOAST NOTIFICATION UTILITY
+  // 11. TOAST NOTIFICATION UTILITY (Overlap-Safe)
   // --------------------------------------------------------------------------
+  let activeToastTimer = null;
+
   function showToast(msg) {
     const toast = document.getElementById("toastNotification");
     const text = document.getElementById("toastMessage");
     if (!toast || !text) return;
 
+    if (activeToastTimer) clearTimeout(activeToastTimer);
     text.textContent = msg;
     toast.classList.remove("translate-y-24", "opacity-0");
     toast.classList.add("translate-y-0", "opacity-100");
 
-    setTimeout(() => {
+    activeToastTimer = setTimeout(() => {
       toast.classList.remove("translate-y-0", "opacity-100");
       toast.classList.add("translate-y-24", "opacity-0");
-    }, 3500);
+      activeToastTimer = null;
+    }, 3200);
   }
 
   function escapeHTML(str) {
@@ -1388,6 +1104,5 @@ document.addEventListener("DOMContentLoaded", async () => {
     return "#";
   }
 
-  // Start Pipeline
   loadDataAndRender();
 });
