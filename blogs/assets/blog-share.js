@@ -158,9 +158,36 @@
   }
 
   /**
+   * Ensure lightweight animation keyframes exist even on standalone blog pages
+   */
+  function ensureShareStylesExist() {
+    if (document.getElementById('blogShareAnimStyle')) return;
+    const style = document.createElement('style');
+    style.id = 'blogShareAnimStyle';
+    style.textContent = `
+      @keyframes bsModalFade { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes bsModalPop {
+        from { opacity: 0; transform: translateY(12px) scale(0.96); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      .bs-modal-backdrop:not(.hidden) { animation: bsModalFade 0.2s ease-out forwards; }
+      .bs-modal-backdrop:not(.hidden) .bs-modal-panel { animation: bsModalPop 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+      .bs-btn-anim { transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease; }
+      .bs-btn-anim:hover:not(:disabled) { transform: translateY(-1.5px); }
+      .bs-btn-anim:active:not(:disabled) { transform: translateY(0) scale(0.97); }
+      @media (prefers-reduced-motion: reduce) {
+        .bs-modal-backdrop:not(.hidden), .bs-modal-backdrop:not(.hidden) .bs-modal-panel { animation: none !important; }
+        .bs-btn-anim:hover { transform: none !important; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  /**
    * Get or construct the Share Modal DOM
    */
   function ensureShareModalExists() {
+    ensureShareStylesExist();
     let modal = document.getElementById('universalShareModal');
     if (modal) {
       bindShareModalEvents(modal);
@@ -169,13 +196,13 @@
 
     modal = document.createElement('div');
     modal.id = 'universalShareModal';
-    modal.className = 'fixed inset-0 z-[70] hidden flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md transition-opacity';
+    modal.className = 'fixed inset-0 z-[70] hidden flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md bs-modal-backdrop';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-labelledby', 'shareModalTitle');
 
     modal.innerHTML = `
-      <div class="relative w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden p-6 sm:p-7 space-y-5 animate-in fade-in zoom-in-95 duration-200">
+      <div class="bs-modal-panel relative w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden p-6 sm:p-7 space-y-5">
         
         <!-- Header -->
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -188,7 +215,7 @@
               <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Direct article link &bull; sarojparajuli.com.np</p>
             </div>
           </div>
-          <button type="button" id="closeShareModalBtn" class="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 transition" aria-label="Close Share Modal">
+          <button type="button" id="closeShareModalBtn" class="bs-btn-anim p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800" aria-label="Close Share Modal">
             ${ICONS.close}
           </button>
         </div>
@@ -207,7 +234,7 @@
           </div>
           <div class="flex items-center gap-2">
             <input type="text" id="shareModalUrlInput" readonly class="flex-1 px-3.5 py-2.5 rounded-xl text-xs font-mono bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 select-all focus:outline-none focus:ring-2 focus:ring-sky-500" value="">
-            <button type="button" id="shareModalCopyBtn" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs transition flex items-center gap-1.5 shadow-sm shrink-0">
+            <button type="button" id="shareModalCopyBtn" class="bs-btn-anim px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm shrink-0">
               <span id="shareModalCopyIcon">${ICONS.copy}</span>
               <span id="shareModalCopyText">Copy Link</span>
             </button>
@@ -219,22 +246,22 @@
           <span class="text-xs font-semibold text-slate-700 dark:text-slate-300 block">Or share directly to:</span>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
             <!-- WhatsApp -->
-            <a id="shareWhatsAppBtn" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 p-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-semibold transition" title="Share on WhatsApp">
+            <a id="shareWhatsAppBtn" href="#" target="_blank" rel="noopener noreferrer" class="bs-btn-anim flex items-center justify-center gap-2 p-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-semibold" title="Share on WhatsApp">
               ${ICONS.whatsapp}
               <span>WhatsApp</span>
             </a>
             <!-- X / Twitter -->
-            <a id="shareTwitterBtn" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 p-2.5 rounded-xl bg-slate-900/10 hover:bg-slate-900/20 dark:bg-white/10 dark:hover:bg-white/20 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 font-semibold transition" title="Share on X">
+            <a id="shareTwitterBtn" href="#" target="_blank" rel="noopener noreferrer" class="bs-btn-anim flex items-center justify-center gap-2 p-2.5 rounded-xl bg-slate-900/10 hover:bg-slate-900/20 dark:bg-white/10 dark:hover:bg-white/20 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 font-semibold" title="Share on X">
               ${ICONS.x}
               <span>X (Twitter)</span>
             </a>
             <!-- LinkedIn -->
-            <a id="shareLinkedInBtn" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 p-2.5 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 text-blue-700 dark:text-blue-400 border border-blue-500/30 font-semibold transition" title="Share on LinkedIn">
+            <a id="shareLinkedInBtn" href="#" target="_blank" rel="noopener noreferrer" class="bs-btn-anim flex items-center justify-center gap-2 p-2.5 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 text-blue-700 dark:text-blue-400 border border-blue-500/30 font-semibold" title="Share on LinkedIn">
               ${ICONS.linkedin}
               <span>LinkedIn</span>
             </a>
             <!-- Facebook -->
-            <a id="shareFacebookBtn" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 p-2.5 rounded-xl bg-blue-700/10 hover:bg-blue-700/20 text-blue-800 dark:text-blue-400 border border-blue-600/30 font-semibold transition" title="Share on Facebook">
+            <a id="shareFacebookBtn" href="#" target="_blank" rel="noopener noreferrer" class="bs-btn-anim flex items-center justify-center gap-2 p-2.5 rounded-xl bg-blue-700/10 hover:bg-blue-700/20 text-blue-800 dark:text-blue-400 border border-blue-600/30 font-semibold" title="Share on Facebook">
               ${ICONS.facebook}
               <span>Facebook</span>
             </a>
@@ -243,7 +270,7 @@
 
         <!-- System Native Share Trigger (shown if navigator.share exists) -->
         <div id="nativeShareContainer" class="pt-1">
-          <button type="button" id="nativeShareBtn" class="w-full py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center justify-center gap-2 transition">
+          <button type="button" id="nativeShareBtn" class="bs-btn-anim w-full py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center justify-center gap-2">
             ${ICONS.device}
             <span>More Options / Device Apps</span>
           </button>
@@ -410,7 +437,7 @@
       const shareBtn = document.createElement('button');
       shareBtn.id = 'shareBlogBtn';
       shareBtn.type = 'button';
-      shareBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow-sm transition inline-flex items-center gap-1.5 ml-1';
+      shareBtn.className = 'bs-btn-anim px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow-sm inline-flex items-center gap-1.5 ml-1';
       shareBtn.title = 'Share this blog';
       shareBtn.innerHTML = `
         ${ICONS.share}

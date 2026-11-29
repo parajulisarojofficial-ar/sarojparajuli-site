@@ -35,6 +35,14 @@
     .reading-progress { transition: width 0.15s ease-out; }
     .prose-article p { margin-bottom: 1.25rem; line-height: 1.8; }
     .glass-card { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    button, a[class*="px-"] {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+    button:hover:not(:disabled), a[class*="px-"]:hover { transform: translateY(-1.5px); }
+    button:active:not(:disabled), a[class*="px-"]:active { transform: translateY(0) scale(0.97); }
+    @media (prefers-reduced-motion: reduce) {
+      button:hover, a[class*="px-"]:hover { transform: none !important; }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-300">
@@ -310,8 +318,8 @@ Email: [Your Email Address]</pre>
         }
       });
 
-      // 2. Dark / Light Theme Toggle & Persistence
-      const savedTheme = localStorage.getItem('saroj_theme') || 'dark';
+      // 2. Dark / Light Theme Toggle & Persistence (Synced with main site)
+      const savedTheme = localStorage.getItem('saroj_theme_mode') || localStorage.getItem('saroj_theme') || 'dark';
       if (savedTheme === 'dark') {
         document.documentElement.classList.add('dark');
       } else {
@@ -322,7 +330,9 @@ Email: [Your Email Address]</pre>
       if (themeToggleBtn) {
         themeToggleBtn.addEventListener('click', function() {
           const isDark = document.documentElement.classList.toggle('dark');
-          localStorage.setItem('saroj_theme', isDark ? 'dark' : 'light');
+          const mode = isDark ? 'dark' : 'light';
+          localStorage.setItem('saroj_theme', mode);
+          localStorage.setItem('saroj_theme_mode', mode);
         });
       }
 

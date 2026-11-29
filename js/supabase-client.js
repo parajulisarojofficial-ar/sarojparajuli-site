@@ -117,10 +117,17 @@
 
           if (!blogsErr && blogsData && blogsData.length > 0) {
             const knownStaticSlugs = [
+              "nepal-vs-india-a-cricket-diagnostic-report",
               "history-of-gta-evolution-gta6-launch-analysis",
               "optogenetics-retinitis-pigmentosa",
               "how-to-claim-free-com-np-domain-nepal"
             ];
+            const readTimeBySlug = {
+              "nepal-vs-india-a-cricket-diagnostic-report": "14 min read",
+              "history-of-gta-evolution-gta6-launch-analysis": "11 min read",
+              "optogenetics-retinitis-pigmentosa": "12 min read",
+              "how-to-claim-free-com-np-domain-nepal": "4 min read"
+            };
             const mappedBlogs = blogsData.map((b, idx) => {
               // preferred_section: 1 = Tech Updates, 0 = Personal Blog
               const prefSec = typeof b.preferred_section === "number" ? b.preferred_section : (b.blog_type === "personal" || (b.category && b.category.toLowerCase() === "personal") ? 0 : 1);
@@ -135,7 +142,7 @@
                 blog_type: isPersonal ? "personal" : "tech",
                 preferred_section: prefSec,
                 date: b.created_at ? new Date(b.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Nov 2026",
-                read_time: b.slug === "history-of-gta-evolution-gta6-launch-analysis" ? "11 min read" : (b.slug === "optogenetics-retinitis-pigmentosa" ? "12 min read" : (b.slug === "how-to-claim-free-com-np-domain-nepal" ? "4 min read" : "3 min read")),
+                read_time: readTimeBySlug[b.slug] || "3 min read",
                 image: b.cover_image,
                 body: b.content,
                 content: b.content,
@@ -153,6 +160,23 @@
               ? payload.posts.filter(p => !p.slug || !blogsSlugs.has(p.slug))
               : [];
             payload.posts = [...existingExtraPosts, ...mappedBlogs];
+          }
+        } catch (e) {}
+
+        // Merge any newly published static/local posts from default_content.json not yet synced to Supabase
+        try {
+          const localRes = await fetch("data/default_content.json");
+          if (localRes.ok) {
+            const localJson = await localRes.json();
+            if (localJson && Array.isArray(localJson.posts)) {
+              if (!payload) payload = {};
+              if (!Array.isArray(payload.posts)) payload.posts = [];
+              const existingSlugs = new Set(payload.posts.map(p => p.slug).filter(Boolean));
+              const missingLocalPosts = localJson.posts.filter(p => p.slug && !existingSlugs.has(p.slug));
+              if (missingLocalPosts.length > 0) {
+                payload.posts = [...missingLocalPosts, ...payload.posts];
+              }
+            }
           }
         } catch (e) {}
 

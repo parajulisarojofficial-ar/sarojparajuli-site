@@ -54,9 +54,9 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/main.css?v=20261129_ui1">
 </head>
-<body class="bg-espresso-950 text-parchment-100 min-h-screen selection:bg-terracotta-500 selection:text-white">
+<body class="admin-studio bg-espresso-950 text-parchment-100 min-h-screen selection:bg-terracotta-500 selection:text-white">
 
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2.5 pointer-events-none"></div>
@@ -81,7 +81,7 @@
           <input type="password" id="adminPassInput" required placeholder="Enter your master passkey" class="w-full px-4 py-3 rounded-xl bg-espresso-950 border border-white/15 text-parchment-50 text-sm focus:border-terracotta-400 focus:outline-none transition font-mono">
         </div>
 
-        <button type="submit" class="w-full py-3 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white font-medium text-sm transition shadow-lg flex items-center justify-center gap-2">
+        <button type="submit" class="btn-anim btn-shimmer w-full py-3 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white font-medium text-sm shadow-lg flex items-center justify-center gap-2">
           <span>Unlock CMS Studio</span>
           <span>→</span>
         </button>
@@ -120,12 +120,12 @@
             <span id="sbStatusText" class="text-parchment-200/80">Supabase Connected</span>
           </div>
 
-          <a href="index.html" target="_blank" class="px-3.5 py-1.5 rounded-full bg-espresso-900 hover:bg-espresso-800 border border-white/10 text-xs font-medium text-parchment-100 transition flex items-center gap-1.5">
+          <a href="index.html" target="_blank" class="btn-anim px-3.5 py-1.5 rounded-full bg-espresso-900 hover:bg-espresso-800 border border-white/10 text-xs font-medium text-parchment-100 flex items-center gap-1.5">
             <span>View Public Site</span>
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
           </a>
 
-          <button type="button" id="adminLogoutBtn" class="px-3 py-1.5 rounded-full bg-red-900/30 hover:bg-red-900/60 border border-red-500/30 text-xs font-mono text-red-300 transition">
+          <button type="button" id="adminLogoutBtn" class="btn-anim px-3 py-1.5 rounded-full bg-red-900/30 hover:bg-red-900/60 border border-red-500/30 text-xs font-mono text-red-300">
             Lock / Logout
           </button>
         </div>
@@ -136,13 +136,13 @@
     <!-- Subtab Navigation Bar -->
     <div class="border-b border-white/10 bg-espresso-900/70 px-4 sm:px-8 py-2.5 overflow-x-auto">
       <div class="max-w-7xl mx-auto flex items-center gap-2 text-xs">
-        <button type="button" data-admin-tab="profile" class="px-4 py-2 rounded-xl text-xs font-semibold bg-terracotta-500 text-white shadow">Profile &amp; Bio</button>
-        <button type="button" data-admin-tab="stories" class="px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Stories &amp; Vlogs</button>
-        <button type="button" data-admin-tab="music" class="px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Acoustic Music</button>
-        <button type="button" data-admin-tab="goals" class="px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Goals Tracker</button>
-        <button type="button" data-admin-tab="portfolio" class="px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Portfolio</button>
-        <button type="button" data-admin-tab="guestbook" class="px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Guestbook Moderation</button>
-        <button type="button" data-admin-tab="supabase" class="px-4 py-2 rounded-xl text-xs font-medium text-terracotta-400 hover:text-terracotta-300 flex items-center gap-1.5">
+        <button type="button" data-admin-tab="profile" class="btn-anim px-4 py-2 rounded-xl text-xs font-semibold bg-terracotta-500 text-white shadow">Profile &amp; Bio</button>
+        <button type="button" data-admin-tab="stories" class="btn-anim px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Stories &amp; Vlogs</button>
+        <button type="button" data-admin-tab="music" class="btn-anim px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Acoustic Music</button>
+        <button type="button" data-admin-tab="goals" class="btn-anim px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Goals Tracker</button>
+        <button type="button" data-admin-tab="portfolio" class="btn-anim px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Portfolio</button>
+        <button type="button" data-admin-tab="guestbook" class="btn-anim px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white">Guestbook Moderation</button>
+        <button type="button" data-admin-tab="supabase" class="btn-anim px-4 py-2 rounded-xl text-xs font-medium text-terracotta-400 hover:text-terracotta-300 flex items-center gap-1.5">
           <span>⚡</span><span>Supabase Cloud Sync</span>
         </button>
       </div>
@@ -549,10 +549,10 @@ create policy "Public can submit validated guestbook messages"
   </div>
 
   <!-- Client Application Scripts -->
-  <script src="js/config.js?v=20261115_sec1"></script>
-  <script src="js/supabase-client.js?v=20261115_sec1"></script>
-  <script src="js/accessibility.js?v=20261115_sec1"></script>
-  <script src="js/admin.js?v=20261115_sec1"></script>
+  <script src="js/config.js?v=20261129_ui1"></script>
+  <script src="js/supabase-client.js?v=20261129_ui1"></script>
+  <script src="js/accessibility.js?v=20261129_ui1"></script>
+  <script src="js/admin.js?v=20261129_ui1"></script>
 
 </body>
 </html>

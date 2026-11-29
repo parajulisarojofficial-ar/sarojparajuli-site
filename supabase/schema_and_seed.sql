@@ -197,6 +197,25 @@ values (
         "is_published": true
       },
       {
+        "id": "post-nepal-cricket-diagnostic",
+        "sn": "02",
+        "title": "Nepal vs. India A: Diagnostic Report Card & The ODI Batting Mystery",
+        "slug": "nepal-vs-india-a-cricket-diagnostic-report",
+        "category": "Cricket Tactical Diagnostic",
+        "blog_type": "personal",
+        "preferred_section": 0,
+        "date": "Nov 20, 2026",
+        "read_time": "14 min read",
+        "summary": "A forensic diagnostic autopsy of Nepal cricket historic 26-all-out collapse against India A in Doha: player-by-player report cards, 7 root structural deficiencies, and the statistical enigma behind Nepal ODI batting struggles.",
+        "excerpt": "A forensic diagnostic autopsy of Nepal cricket historic 26-all-out collapse against India A in Doha: player-by-player report cards, 7 root structural deficiencies, and the statistical enigma behind Nepal ODI batting struggles.",
+        "content": "A forensic diagnostic autopsy of Nepal cricket historic 26-all-out collapse against India A in Doha: player-by-player report cards, 7 root structural deficiencies, and the statistical enigma behind Nepal ODI batting struggles. Access the full interactive diagnostic report card and Chart.js telemetry directly.",
+        "body": "A forensic diagnostic autopsy of Nepal cricket historic 26-all-out collapse against India A in Doha: player-by-player report cards, 7 root structural deficiencies, and the statistical enigma behind Nepal ODI batting struggles. Access the full interactive diagnostic report card and Chart.js telemetry directly.",
+        "url": "blogs/nepal-vs-india-a-cricket-diagnostic-report.html",
+        "has_static_html": true,
+        "image": "blogs/assets/nepal-cricket-autopsy-hero.jpg",
+        "is_published": true
+      },
+      {
         "id": "post-personal-1",
         "sn": "01",
         "title": "The Rhythm of Numbers and Strings: Why I Started Documenting My Journey",

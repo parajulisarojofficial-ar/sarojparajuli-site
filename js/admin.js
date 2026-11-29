@@ -182,9 +182,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         document.querySelectorAll("[data-admin-tab]").forEach(b => {
           if (b === btn) {
-            b.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-terracotta-500 text-white shadow";
+            b.className = "btn-anim px-4 py-2 rounded-xl text-xs font-semibold bg-terracotta-500 text-white shadow";
           } else {
-            b.className = "px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white";
+            b.className = "btn-anim px-4 py-2 rounded-xl text-xs font-medium text-parchment-200/70 hover:text-white";
           }
         });
       });
@@ -305,7 +305,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const list = document.getElementById("adminMusicList");
     if (!list) return;
     list.innerHTML = "";
-    const tracks = adminData.musicTracks || [];
+    const tracks = (adminData.musicGallery && adminData.musicGallery.length)
+      ? adminData.musicGallery
+      : (adminData.musicTracks || []);
+    const targetKey = (adminData.musicGallery && adminData.musicGallery.length) ? "musicGallery" : "musicTracks";
 
     tracks.forEach((track, index) => {
       const item = document.createElement("div");
@@ -316,7 +319,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <h4 class="font-editorial text-lg text-parchment-50 font-semibold">${escapeHTML(track.title)}</h4>
           <p class="font-mono text-xs text-parchment-200/60">${escapeHTML(track.chords || "")}</p>
         </div>
-        <button type="button" data-del-music="${index}" class="px-3 py-1.5 rounded-lg bg-red-900/40 hover:bg-red-800 border border-red-500/30 text-red-300 text-xs transition">Delete</button>
+        <button type="button" data-del-music="${index}" class="btn-anim px-3 py-1.5 rounded-lg bg-red-900/40 hover:bg-red-800 border border-red-500/30 text-red-300 text-xs">Delete</button>
       `;
       list.appendChild(item);
     });
@@ -325,7 +328,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       btn.addEventListener("click", async () => {
         const idx = parseInt(btn.getAttribute("data-del-music"), 10);
         if (confirm("Delete this musical track?")) {
-          adminData.musicTracks.splice(idx, 1);
+          adminData[targetKey].splice(idx, 1);
           renderAdminMusic();
           await syncChanges("Track removed.");
         }
