@@ -54,6 +54,7 @@ function sanitizePreferences(raw, existing = {}) {
   if (typeof src.strictMode === 'boolean') merged.strictMode = src.strictMode;
   if (typeof src.showKeyboard === 'boolean') merged.showKeyboard = src.showKeyboard;
   if (typeof src.showFingerHints === 'boolean') merged.showFingerHints = src.showFingerHints;
+  if (typeof src.showTip === 'boolean') merged.showTip = src.showTip;
   return merged;
 }
 

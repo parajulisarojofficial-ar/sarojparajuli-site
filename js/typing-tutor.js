@@ -19,7 +19,8 @@
     soundMode: "soft",
     strictMode: true, // true = Guided Accuracy First; false = Backspace Fix Flow
     showKeyboard: true,
-    showFingerHints: true
+    showFingerHints: true,
+    showTip: true
   };
 
   function createEmptyStore() {
@@ -378,33 +379,28 @@
   }
 
   // --------------------------------------------------------------------------
-  // ENTRY GATE & ACCOUNT BAR
+  // ACCOUNT BAR & PREFERENCES UI
   // --------------------------------------------------------------------------
   function renderEntryGateIfNeeded() {
-    const gate = document.getElementById("ttEntryGate");
-    if (!gate) return;
-    const hasGuestProgress = Object.keys(state.guestStore.days || {}).length > 0;
-    const shouldHide = state.authenticated || state.guestStore.modeChosen || hasGuestProgress;
-    gate.classList.toggle("hidden", shouldHide);
+    // Entry gate merged cleanly into top bar (single Sign In button; Guest starts immediately)
   }
 
   function renderAccountBar() {
     const badge = document.getElementById("ttAccountStatusBadge");
     const authBtn = document.getElementById("ttOpenAuthBtn");
     const logoutBtn = document.getElementById("ttLogoutBtn");
-    const syncHint = document.getElementById("ttAccountSubtext");
     if (!badge) return;
 
     if (state.authenticated && state.user) {
       badge.textContent = `${state.user.displayName}`;
-      badge.className = "text-xs font-semibold text-emerald-700 dark:text-emerald-400";
-      if (syncHint) syncHint.textContent = `Synced · ${state.user.email}`;
+      badge.title = `Synced · ${state.user.email}`;
+      badge.className = "hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-400";
       if (authBtn) authBtn.classList.add("hidden");
       if (logoutBtn) logoutBtn.classList.remove("hidden");
     } else {
-      badge.textContent = "Guest Mode (Local)";
-      badge.className = "text-xs font-semibold text-amber-700 dark:text-amber-400";
-      if (syncHint) syncHint.textContent = "Saved on this browser · Sign in to sync across devices";
+      badge.textContent = "Guest";
+      badge.title = "Saved on this browser · Sign in to sync across devices";
+      badge.className = "hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-midnight-900 border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-600 dark:text-slate-300";
       if (authBtn) authBtn.classList.remove("hidden");
       if (logoutBtn) logoutBtn.classList.add("hidden");
     }
@@ -426,7 +422,7 @@
     const kbToggle = document.getElementById("ttToggleKeyboardBtn");
     const kbPanel = document.getElementById("ttKeyboardPanel");
     if (kbToggle) {
-      kbToggle.textContent = prefs.showKeyboard ? "Hide Keyboard" : "Show Keyboard";
+      kbToggle.textContent = prefs.showKeyboard ? "Keyboard: Shown" : "Keyboard: Hidden";
       kbToggle.setAttribute("aria-pressed", String(prefs.showKeyboard));
     }
     if (kbPanel) {
@@ -441,6 +437,17 @@
     }
     if (hintBar) {
       hintBar.classList.toggle("hidden", !prefs.showFingerHints);
+    }
+
+    const tipToggle = document.getElementById("ttToggleTipBtn");
+    const tipWrap = document.getElementById("ttTipLineWrap");
+    const showTip = prefs.showTip !== false;
+    if (tipToggle) {
+      tipToggle.textContent = showTip ? "Daily Tip: Shown" : "Daily Tip: Hidden";
+      tipToggle.setAttribute("aria-pressed", String(showTip));
+    }
+    if (tipWrap) {
+      tipWrap.classList.toggle("hidden", !showTip);
     }
   }
 
@@ -571,23 +578,26 @@
 
   function renderLessonHeader() {
     const lesson = state.lesson;
+    const station = lesson.stations[state.stationIndex] || lesson.stations[0];
     const cur = getCurriculum();
     const weekInfo = lesson.isCustom ? null : cur.getWeekInfo(lesson.week);
 
     const badgeEl = document.getElementById("ttLessonBadge");
     const titleEl = document.getElementById("ttLessonTitle");
+    const stationPill = document.getElementById("ttStationLabelPill");
     const focusEl = document.getElementById("ttLessonFocusKeys");
     const goalEl = document.getElementById("ttLessonGoalWpm");
     const tipEl = document.getElementById("ttLessonTipText");
 
     if (badgeEl) {
-      badgeEl.textContent = lesson.isCustom
-        ? "Custom Booster Drill"
-        : `Week ${lesson.week} · Day ${lesson.day}${lesson.isChampionDay ? " · Champion Day" : ""}`;
+      badgeEl.textContent = lesson.isCustom ? "Booster" : `W${lesson.week} · D${lesson.day}`;
     }
     if (titleEl) titleEl.textContent = lesson.title;
+    if (stationPill && station) {
+      stationPill.textContent = station.label;
+    }
     if (focusEl) focusEl.textContent = `Keys: ${lesson.focusKeys}`;
-    if (goalEl) goalEl.textContent = weekInfo ? `Goal: ${weekInfo.goalWpm}+ WPM` : "Goal: 95%+ Accuracy";
+    if (goalEl) goalEl.textContent = weekInfo ? `Goal: ${weekInfo.goalWpm}+ WPM` : "Goal: 95%+ Acc";
     if (tipEl) tipEl.textContent = lesson.tip;
   }
 
@@ -615,7 +625,10 @@
       );
       btn.type = "button";
       btn.textContent = st.label + (isDone ? " ✓" : "");
-      btn.addEventListener("click", () => loadStation(idx));
+      btn.addEventListener("click", () => {
+        loadStation(idx);
+        closeOptionsModal();
+      });
       container.appendChild(btn);
     });
   }
@@ -718,9 +731,12 @@
       k.classList.remove("is-target", "is-shift-target");
     });
 
+    const calloutBar = document.getElementById("ttFingerCalloutBar");
     const callout = document.getElementById("ttFingerCalloutText");
+    const showHints = getActivePrefs().showFingerHints;
+
     if (state.isComplete || state.cursor >= state.targetText.length) {
-      if (callout) callout.textContent = "Station complete! Great accuracy.";
+      if (calloutBar) calloutBar.classList.toggle("invisible", true);
       return;
     }
 
@@ -736,12 +752,20 @@
       if (shiftKey) shiftKey.classList.add("is-shift-target");
     }
 
+    // Do not display any popup/text prompt for Space — space is obvious to the typer
+    if (nextChar === " ") {
+      if (calloutBar) calloutBar.classList.add("invisible");
+      return;
+    }
+
+    if (calloutBar && showHints) {
+      calloutBar.classList.remove("invisible");
+    }
     if (callout) {
-      const keyLabel = nextChar === " " ? "Space Bar" : nextChar;
       if (info.needsShift) {
-        callout.textContent = `Hold ${info.shiftLabel} + ${info.fingerLabel} → "${keyLabel}"`;
+        callout.textContent = `${info.shiftLabel} + ${info.fingerLabel} → ${nextChar}`;
       } else {
-        callout.textContent = `${info.fingerLabel} → "${keyLabel}"`;
+        callout.textContent = `${info.fingerLabel} → ${nextChar}`;
       }
     }
   }
@@ -779,26 +803,23 @@
     const wpmEl = document.getElementById("ttHudWpm");
     const accEl = document.getElementById("ttHudAccuracy");
     const errEl = document.getElementById("ttHudMistakes");
+    const timerWrap = document.getElementById("ttHudTimerWrap");
     const timerEl = document.getElementById("ttHudTimer");
-    const timerLabelEl = document.getElementById("ttHudTimerLabel");
     const barEl = document.getElementById("ttProgressBarFill");
 
-    if (wpmEl) wpmEl.textContent = String(m.wpm);
+    if (wpmEl) wpmEl.textContent = `${m.wpm} WPM`;
     if (accEl) accEl.textContent = `${m.accuracy}%`;
     if (errEl) errEl.textContent = String(m.mistakes);
     if (barEl) barEl.style.width = `${m.progressPct}%`;
 
-    if (timerEl && timerLabelEl) {
+    if (timerWrap && timerEl) {
       if (station && station.isTimedTest) {
-        timerLabelEl.textContent = "1-Min Countdown";
+        timerWrap.classList.remove("hidden");
         const mins = Math.floor(state.remainingSeconds / 60);
         const secs = state.remainingSeconds % 60;
         timerEl.textContent = `${mins}:${String(secs).padStart(2, "0")}`;
       } else {
-        timerLabelEl.textContent = "Time";
-        const mins = Math.floor(m.elapsedSec / 60);
-        const secs = Math.floor(m.elapsedSec % 60);
-        timerEl.textContent = `${mins}:${String(secs).padStart(2, "0")}`;
+        timerWrap.classList.add("hidden");
       }
     }
   }
@@ -1386,8 +1407,18 @@
     const btn = document.getElementById("ttFocusModeBtn");
     document.body.classList.toggle("tt-body-focus", state.focusMode);
     if (app) app.classList.toggle("tt-focus-active", state.focusMode);
-    if (btn) btn.textContent = state.focusMode ? "Exit Focus Mode" : "Focus Mode";
+    if (btn) btn.textContent = state.focusMode ? "Focus Mode: On" : "Focus Mode: Off";
     document.body.style.overflow = state.focusMode ? "hidden" : "";
+  }
+
+  function openOptionsModal() {
+    const modal = document.getElementById("ttOptionsModal");
+    if (modal) modal.classList.remove("hidden");
+  }
+
+  function closeOptionsModal() {
+    const modal = document.getElementById("ttOptionsModal");
+    if (modal) modal.classList.add("hidden");
   }
 
   // --------------------------------------------------------------------------
@@ -1478,8 +1509,10 @@
     if (!state.isOpen || state.activeView !== "practice" || state.isComplete) return false;
     const extrasSec = document.getElementById("section-extras");
     if (!extrasSec || extrasSec.classList.contains("hidden")) return false;
-    const modal = document.getElementById("ttAuthModal");
-    if (modal && !modal.classList.contains("hidden")) return false;
+    const authModal = document.getElementById("ttAuthModal");
+    if (authModal && !authModal.classList.contains("hidden")) return false;
+    const optModal = document.getElementById("ttOptionsModal");
+    if (optModal && !optModal.classList.contains("hidden")) return false;
 
     const active = document.activeElement;
     if (active && active.id !== "ttMobileInput") {
@@ -1493,21 +1526,36 @@
   }
 
   function initBindings() {
-    // Back to Extras & Focus Mode
+    // Back to Extras, Options Modal & Focus Mode
     document.getElementById("ttBackToExtrasBtn")?.addEventListener("click", () => closeTypingTutor(true));
-    document.getElementById("ttFocusModeBtn")?.addEventListener("click", () => setFocusMode(!state.focusMode));
+    document.getElementById("ttOptionsBtn")?.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      openOptionsModal();
+    });
+    document.getElementById("ttOptionsCloseBtn")?.addEventListener("click", closeOptionsModal);
+    document.getElementById("ttOptionsDoneBtn")?.addEventListener("click", closeOptionsModal);
+    document.getElementById("ttOptionsModal")?.addEventListener("click", (e) => {
+      if (e.target && e.target.id === "ttOptionsModal") closeOptionsModal();
+    });
+    document.getElementById("ttFocusModeBtn")?.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      setFocusMode(!state.focusMode);
+      closeOptionsModal();
+    });
 
-    // Entry Gate buttons
-    document.getElementById("ttStartGuestBtn")?.addEventListener("click", () => {
+    // Continue in Guest Mode link inside Auth Modal
+    document.getElementById("ttContinueGuestModalBtn")?.addEventListener("click", () => {
       state.guestStore.modeChosen = true;
       saveGuestStore(state.guestStore);
-      renderEntryGateIfNeeded();
+      closeAuthModal();
       showToast("Practicing in Guest Mode — progress saved on this device.");
     });
-    document.getElementById("ttGateSignInBtn")?.addEventListener("click", () => openAuthModal("signup"));
 
-    // Account Bar buttons
-    document.getElementById("ttOpenAuthBtn")?.addEventListener("click", () => openAuthModal("signin"));
+    // Account Bar buttons (Single Sign In / Sign Out)
+    document.getElementById("ttOpenAuthBtn")?.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      openAuthModal("signin");
+    });
     document.getElementById("ttLogoutBtn")?.addEventListener("click", async () => {
       await apiRequest("/api/typing-auth", {
         method: "POST",
@@ -1548,11 +1596,12 @@
       if (idx < cur.LESSONS.length - 1) loadLesson(cur.LESSONS[idx + 1].dayKey, 0);
     });
 
-    // Tutor Controls: Retry, Skip Station, Sound, Mode, Keyboard, Hints
+    // Tutor Controls: Retry, Next Section, Sound, Mode, Keyboard, Hints, Tip
     document.getElementById("ttRetryStationBtn")?.addEventListener("click", (e) => {
       e.currentTarget.blur();
       loadStation(state.stationIndex);
-      showToast("Station reset — ready when you are!");
+      closeOptionsModal();
+      showToast("Section reset — ready when you are!");
     });
     document.getElementById("ttSkipStationBtn")?.addEventListener("click", (e) => {
       e.currentTarget.blur();
@@ -1588,6 +1637,13 @@
     document.getElementById("ttToggleHintsBtn")?.addEventListener("click", (e) => {
       e.currentTarget.blur();
       savePreferences({ showFingerHints: !getActivePrefs().showFingerHints });
+      highlightTargetKeyOnKeyboard();
+    });
+
+    document.getElementById("ttToggleTipBtn")?.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      const curTip = getActivePrefs().showTip !== false;
+      savePreferences({ showTip: !curTip });
     });
 
     // Completion panel buttons
@@ -1640,6 +1696,22 @@
 
     // Global scoped keyboard listener
     document.addEventListener("keydown", (e) => {
+      // Escape closes Options or Auth modal cleanly before typing capture
+      if (e.key === "Escape") {
+        const optModal = document.getElementById("ttOptionsModal");
+        if (optModal && !optModal.classList.contains("hidden")) {
+          e.preventDefault();
+          closeOptionsModal();
+          return;
+        }
+        const authModal = document.getElementById("ttAuthModal");
+        if (authModal && !authModal.classList.contains("hidden")) {
+          e.preventDefault();
+          closeAuthModal();
+          return;
+        }
+      }
+
       if (!isTypingCaptureAllowed(e)) {
         // Allow Enter to advance when completion panel is open
         if (state.isOpen && state.activeView === "practice" && state.isComplete && e.key === "Enter") {
