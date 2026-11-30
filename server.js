@@ -414,7 +414,14 @@ app.get(['/admin', '/admin.html'], (req, res) => {
   res.sendFile(path.join(__dirname, 'admin.html'));
 });
 
-app.get(['/', '/index.html', '/about', '/blogs', '/music', '/career', '/extras', '/extras/typing-tutor', '/contact'], (req, res) => {
+app.get(['/typing-tutor', '/typing-tutor.html'], (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(path.join(__dirname, 'typing-tutor.html'));
+});
+
+app.get('/extras/typing-tutor', (req, res) => res.redirect(302, '/#extras/typing-tutor'));
+
+app.get(['/', '/index.html', '/about', '/blogs', '/music', '/career', '/extras', '/contact'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'index.html'));
 });

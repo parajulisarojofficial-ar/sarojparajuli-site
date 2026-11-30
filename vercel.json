@@ -102,6 +102,12 @@
       ]
     }
   ],
+  "redirects": [
+    { "source": "/typing", "destination": "/typing-tutor", "permanent": true },
+    { "source": "/typingtutor", "destination": "/typing-tutor", "permanent": true },
+    { "source": "/super-typist", "destination": "/typing-tutor", "permanent": true },
+    { "source": "/extras/typing-tutor", "destination": "/#extras/typing-tutor", "permanent": false }
+  ],
   "rewrites": [
     {
       "source": "/admin",
@@ -125,10 +131,6 @@
     },
     {
       "source": "/extras",
-      "destination": "/"
-    },
-    {
-      "source": "/extras/typing-tutor",
       "destination": "/"
     },
     {

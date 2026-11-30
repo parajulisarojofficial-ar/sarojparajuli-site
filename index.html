@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Saroj Parajuli — Statistics, M&amp;E, Blogs &amp; Acoustic Music</title>
   
-  <meta name="description" content="Official website of Saroj Parajuli — B.Sc. Statistics student at Tri-Chandra Multiple Campus (TU), Kathmandu. Statistical modeling, M&amp;E survey design, research articles, and acoustic guitar recordings.">
+  <meta name="description" content="Official website of Saroj Parajuli — B.Sc. Statistics student at Tri-Chandra Multiple Campus (TU), Kathmandu. Statistical modeling, M&amp;E survey design, research articles, acoustic guitar recordings, and Super Typist, a free online typing tutor.">
   <meta name="author" content="Saroj Parajuli">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://sarojparajuli.com.np">
-  <meta name="keywords" content="Saroj Parajuli, Statistics Nepal, Tri-Chandra Campus, KoboToolbox, XLSForm, M&amp;E Analyst, Data Analysis, Acoustic Guitar, Nepal Blogs">
+  <meta name="keywords" content="Saroj Parajuli, Statistics Nepal, Tri-Chandra Campus, KoboToolbox, XLSForm, M&amp;E Analyst, Data Analysis, Acoustic Guitar, Nepal Blogs, Free Typing Tutor, Touch Typing Practice">
   
   <!-- Open Graph / Social Preview -->
   <meta property="og:site_name" content="Saroj Parajuli">
@@ -76,6 +76,18 @@
           "https://github.com/parajulisarojofficial-ar",
           "https://youtube.com/@sarojparajuli"
         ]
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://sarojparajuli.com.np/typing-tutor#app",
+        "name": "Super Typist – Free Typing Tutor",
+        "url": "https://sarojparajuli.com.np/typing-tutor",
+        "description": "Free online touch typing tutor with a 5-week, 30-lesson curriculum, color-coded finger map, 1-minute WPM tests and printable progress reports.",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Any (web browser)",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "creator": { "@id": "https://sarojparajuli.com.np/#about" }
       }
     ]
   }
@@ -241,6 +253,13 @@
               <span id="homeCtaCvText">Download CV</span>
             </a>
           </div>
+
+          <!-- Free Typing Tutor Promo (crawlable link to SEO landing page) -->
+          <a href="/typing-tutor" class="btn-anim inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-sky-700 dark:text-sky-300 text-xs font-semibold mx-auto lg:mx-0" title="Free online typing tutor: learn touch typing in 5 weeks">
+            <span aria-hidden="true">⌨️</span>
+            <span>New: Free Typing Tutor — learn touch typing in 5 weeks</span>
+            <svg class="w-3.5 h-3.5 btn-icon-right" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </a>
 
           <!-- Key Credentials Row -->
           <div id="homeStatsRow" class="pt-6 border-t border-slate-200 dark:border-slate-800/90 w-full">
@@ -1043,6 +1062,7 @@
             <div class="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-slate-200 dark:border-slate-800">
               <div class="text-xs text-slate-500 dark:text-slate-400">
                 Includes retry, difficulty jump, 1-minute speed tests &amp; grown-up coaching notes.
+                <a href="/typing-tutor" class="block mt-1 text-sky-700 dark:text-sky-400 font-semibold hover:underline">About this free typing tutor: curriculum, tips &amp; FAQ →</a>
               </div>
               <button type="button" id="launchTypingTutorBtn" class="btn-anim btn-primary px-6 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm inline-flex items-center gap-2.5">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
@@ -1597,6 +1617,7 @@
         <a href="#music" data-nav="music" class="link-subtle hover:text-sky-700 dark:hover:text-sky-400">Music</a>
         <a href="#career" data-nav="career" class="link-subtle hover:text-sky-700 dark:hover:text-sky-400">Career</a>
         <a href="#extras" data-nav="extras" class="link-subtle hover:text-sky-700 dark:hover:text-sky-400">Extras</a>
+        <a href="/typing-tutor" class="link-subtle hover:text-sky-700 dark:hover:text-sky-400">Typing Tutor</a>
         <a href="#contact" data-nav="contact" class="link-subtle hover:text-sky-700 dark:hover:text-sky-400">Contact</a>
         <button type="button" id="backToTopBtn" class="btn-anim btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 dark:bg-midnight-800 dark:hover:bg-midnight-600 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/80 font-mono text-[11px]" title="Back to top">
           <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
@@ -1806,7 +1827,7 @@
   <script src="js/blog-share.js?v=20261129_tt3"></script>
   <script src="js/typing-curriculum.js?v=20261129_tt3"></script>
   <script src="js/typing-audio.js?v=20261129_tt3"></script>
-  <script src="js/typing-tutor.js?v=20261129_tt3"></script>
+  <script src="js/typing-tutor.js?v=20261130_seo1"></script>
   <script src="js/main.js?v=20261129_tt3"></script>
 </body>
 </html>

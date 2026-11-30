@@ -1386,6 +1386,8 @@
     if (updateUrl && global.history && global.history.replaceState) {
       global.history.replaceState(null, "", "#extras/typing-tutor");
     }
+    if (!state.baseTitle) state.baseTitle = document.title;
+    document.title = "Super Typist – Free Typing Tutor | Saroj Parajuli";
   }
 
   function closeTypingTutor(updateUrl = true) {
@@ -1396,6 +1398,7 @@
     if (app) app.classList.add("hidden");
     if (hub) hub.classList.remove("hidden");
     state.isOpen = false;
+    if (state.baseTitle) document.title = state.baseTitle;
     if (updateUrl && global.history && global.history.replaceState) {
       global.history.replaceState(null, "", "#extras");
     }

@@ -6,9 +6,25 @@
   <!-- Homepage -->
   <url>
     <loc>https://sarojparajuli.com.np/</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
+  </url>
+
+  <!-- Free Online Typing Tutor (Super Typist) — SEO landing page -->
+  <url>
+    <loc>https://sarojparajuli.com.np/typing-tutor</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://sarojparajuli.com.np/assets/typing-tutor-og.jpg</image:loc>
+      <image:title>Free Typing Tutor – Learn Touch Typing in 5 Weeks</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://sarojparajuli.com.np/assets/typing-tutor-keyboard.jpg</image:loc>
+      <image:title>Color-coded finger map keyboard for touch typing practice</image:title>
+    </image:image>
   </url>
 
   <!-- Featured Technical Publication: GTA 1 to 6 Evolution & Launch Analysis -->
