@@ -104,9 +104,15 @@
   ],
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/",
       "has": [{ "type": "host", "value": "www.sarojparajuli.com.np" }],
-      "destination": "https://sarojparajuli.com.np/:path*",
+      "destination": "https://sarojparajuli.com.np/",
+      "permanent": true
+    },
+    {
+      "source": "/:path+",
+      "has": [{ "type": "host", "value": "www.sarojparajuli.com.np" }],
+      "destination": "https://sarojparajuli.com.np/:path+",
       "permanent": true
     },
     { "source": "/typing", "destination": "/typing-tutor", "permanent": true },
