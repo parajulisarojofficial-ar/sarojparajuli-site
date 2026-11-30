@@ -103,8 +103,16 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "www.sarojparajuli.com.np" }],
+      "destination": "https://sarojparajuli.com.np/:path*",
+      "permanent": true
+    },
     { "source": "/typing", "destination": "/typing-tutor", "permanent": true },
     { "source": "/typingtutor", "destination": "/typing-tutor", "permanent": true },
+    { "source": "/typing-test", "destination": "/typing-tutor", "permanent": true },
+    { "source": "/touch-typing", "destination": "/typing-tutor", "permanent": true },
     { "source": "/super-typist", "destination": "/typing-tutor", "permanent": true },
     { "source": "/extras/typing-tutor", "destination": "/#extras/typing-tutor", "permanent": false }
   ],
