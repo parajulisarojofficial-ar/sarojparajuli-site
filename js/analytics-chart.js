@@ -16,7 +16,7 @@
 
       try {
         if (!parsedDataset.length) {
-          const response = await fetch("assets/iphone_sales_dataset.csv");
+          const response = await fetch("/assets/iphone_sales_dataset.csv");
           if (!response.ok) throw new Error("Could not load CSV dataset");
           const csvText = await response.text();
           this.parseCSV(csvText);

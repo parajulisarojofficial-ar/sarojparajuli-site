@@ -368,7 +368,7 @@
   function autoEnhanceStandaloneBlog() {
     injectShareAnimationStyles();
 
-    const isBlogPage = window.location.pathname.includes('/blogs/') || document.querySelector('article#articleBody');
+    const isBlogPage = !document.getElementById('siteHeader') && (window.location.pathname.includes('/blogs/') || document.querySelector('article#articleBody'));
     if (!isBlogPage) return;
 
     const existingBtn = document.getElementById('shareBlogBtn') || document.querySelector('.share-blog-btn');

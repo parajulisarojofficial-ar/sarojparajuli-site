@@ -419,9 +419,20 @@ app.get(['/typing-tutor', '/typing-tutor.html'], (req, res) => {
   res.sendFile(path.join(__dirname, 'typing-tutor.html'));
 });
 
-app.get('/extras/typing-tutor', (req, res) => res.redirect(302, '/#extras/typing-tutor'));
+app.get('/home', (req, res) => res.redirect(301, '/'));
 
-app.get(['/', '/index.html', '/about', '/blogs', '/music', '/career', '/extras', '/contact'], (req, res) => {
+app.get('/blogs/:slug', (req, res) => {
+  const slug = String(req.params.slug || '').replace(/[^a-zA-Z0-9_-]/g, '');
+  const staticHtml = path.join(__dirname, 'blogs', `${slug}.html`);
+  if (slug && require('fs').existsSync(staticHtml)) {
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.sendFile(staticHtml);
+  }
+  res.setHeader('Cache-Control', 'no-cache');
+  return res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+app.get(['/', '/index.html', '/about', '/blogs', '/music', '/career', '/extras', '/extras/typing-tutor', '/contact'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'index.html'));
 });

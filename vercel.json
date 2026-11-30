@@ -115,12 +115,12 @@
       "destination": "https://sarojparajuli.com.np/:path+",
       "permanent": true
     },
+    { "source": "/home", "destination": "/", "permanent": true },
     { "source": "/typing", "destination": "/typing-tutor", "permanent": true },
     { "source": "/typingtutor", "destination": "/typing-tutor", "permanent": true },
     { "source": "/typing-test", "destination": "/typing-tutor", "permanent": true },
     { "source": "/touch-typing", "destination": "/typing-tutor", "permanent": true },
-    { "source": "/super-typist", "destination": "/typing-tutor", "permanent": true },
-    { "source": "/extras/typing-tutor", "destination": "/#extras/typing-tutor", "permanent": false }
+    { "source": "/super-typist", "destination": "/typing-tutor", "permanent": true }
   ],
   "rewrites": [
     {
@@ -136,6 +136,10 @@
       "destination": "/"
     },
     {
+      "source": "/blogs/:slug",
+      "destination": "/"
+    },
+    {
       "source": "/music",
       "destination": "/"
     },
@@ -145,6 +149,10 @@
     },
     {
       "source": "/extras",
+      "destination": "/"
+    },
+    {
+      "source": "/extras/typing-tutor",
       "destination": "/"
     },
     {

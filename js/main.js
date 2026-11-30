@@ -81,9 +81,37 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // --------------------------------------------------------------------------
-  // 2. MAIN NAVIGATION (7 Core Tabs + Responsive Mobile/Tablet Drawer)
+  // 2. MAIN NAVIGATION (7 Core Tabs + Clean History API URLs + Mobile Drawer)
   // --------------------------------------------------------------------------
   const VALID_TABS = ["home", "about", "blogs", "music", "career", "extras", "contact"];
+  const TAB_TITLES = {
+    home: "Saroj Parajuli — Statistics, Blogs, Music & Free Typing Tutor",
+    about: "About — Saroj Parajuli",
+    blogs: "Blogs & Publications — Saroj Parajuli",
+    music: "Music Gallery — Saroj Parajuli",
+    career: "Career & Portfolio — Saroj Parajuli",
+    extras: "Extras & Tools — Saroj Parajuli",
+    contact: "Contact — Saroj Parajuli"
+  };
+
+  function getTabPath(tabId) {
+    return tabId === "home" ? "/" : "/" + tabId;
+  }
+
+  function navigateHistory(path, mode = "push") {
+    if (!window.history) return;
+    const target = path || "/";
+    if (mode === "replace" && typeof window.history.replaceState === "function") {
+      if (window.location.pathname !== target || window.location.hash || window.location.search) {
+        window.history.replaceState(null, "", target);
+      }
+    } else if (typeof window.history.pushState === "function") {
+      if (window.location.pathname !== target || window.location.hash) {
+        window.history.pushState(null, "", target);
+      }
+    }
+  }
+
   const mobileMenuBtn = document.getElementById("mobileMenuBtn");
   const mobileDrawer = document.getElementById("mobileMenuDrawer");
   const mobileMenuOpenIcon = document.getElementById("mobileMenuOpenIcon");
@@ -104,7 +132,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  function switchTab(tabId, updateUrl = true) {
+  function extractTabFromEl(el) {
+    const attr = el.getAttribute("data-nav") || el.getAttribute("data-nav-target");
+    if (attr) return attr.replace(/^section-/, "").toLowerCase();
+    const href = (el.getAttribute("href") || "").trim();
+    if (href === "/") return "home";
+    return href.replace(/^[#/]+/, "").replace(/\/$/, "").replace(/^section-/, "").toLowerCase();
+  }
+
+  function switchTab(tabId, updateUrl = true, historyMode = "push") {
     const cleanTab = (tabId || "home").replace(/^section-/, "").toLowerCase();
     const targetTab = VALID_TABS.includes(cleanTab) ? cleanTab : "home";
 
@@ -117,7 +153,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // 2. Update desktop navigation tabs
     document.querySelectorAll(".nav-tab-btn").forEach(btn => {
-      const btnTab = btn.getAttribute("data-nav") || btn.getAttribute("data-nav-target") || (btn.getAttribute("href") || "").replace(/^#/, "");
+      const btnTab = extractTabFromEl(btn);
       if (btnTab === targetTab) {
         btn.classList.add("active");
         btn.setAttribute("aria-current", "page");
@@ -129,7 +165,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // 3. Update mobile/tablet drawer buttons
     document.querySelectorAll(".mobile-nav-btn").forEach(btn => {
-      const btnTab = btn.getAttribute("data-nav") || btn.getAttribute("data-nav-target") || (btn.getAttribute("href") || "").replace(/^#/, "");
+      const btnTab = extractTabFromEl(btn);
       if (btnTab === targetTab) {
         btn.className = "mobile-nav-btn btn-anim text-left px-4 py-2.5 rounded-lg text-sm font-semibold bg-sky-600 text-white";
         btn.setAttribute("aria-current", "page");
@@ -141,9 +177,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     setMobileDrawerOpen(false);
 
-    // 4. Update URL hash
-    if (updateUrl && window.history && window.history.replaceState) {
-      window.history.replaceState(null, "", "#" + targetTab);
+    // 4. Update clean URL path & page title (no # hash)
+    document.title = TAB_TITLES[targetTab] || TAB_TITLES.home;
+    if (updateUrl) {
+      navigateHistory(getTabPath(targetTab), historyMode);
     }
 
     // 5. Smooth scroll to top
@@ -168,28 +205,42 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   window.switchTab = switchTab;
 
-  // Global event delegation for navigation triggers
+  // Global event delegation for navigation triggers (preserves Ctrl/Cmd/middle-click for new tabs)
   document.addEventListener("click", (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     const navEl = e.target.closest("[data-nav], [data-nav-target], .nav-tab-btn, .mobile-nav-btn, a[href^='#']");
     if (navEl) {
-      const rawTarget = navEl.getAttribute("data-nav") || navEl.getAttribute("data-nav-target") || (navEl.getAttribute("href") || "").replace(/^#/, "");
-      const cleanTarget = (rawTarget || "").replace(/^section-/, "").toLowerCase();
+      const cleanTarget = extractTabFromEl(navEl);
       if (VALID_TABS.includes(cleanTarget)) {
         e.preventDefault();
-        switchTab(cleanTarget, true);
+        switchTab(cleanTarget, true, "push");
       }
     }
   });
 
-  // Deep Linking & Shared Blog Detection (#blog=slug or ?blog=slug)
+  // Deep Linking & Shared Blog Detection (/blogs/slug, legacy #blog=slug or ?blog=slug)
   function checkAndOpenSharedBlog() {
     const hash = window.location.hash || "";
+    const pathname = window.location.pathname || "";
     const searchParams = new URLSearchParams(window.location.search);
     let blogTarget = searchParams.get("blog") || searchParams.get("story");
+    let cameFromLegacy = Boolean(blogTarget);
+
+    if (!blogTarget) {
+      const pathMatch = pathname.match(/^\/blogs\/([^\/]+)\/?$/i);
+      if (pathMatch) {
+        try {
+          blogTarget = decodeURIComponent(pathMatch[1]).replace(/\.html$/i, "");
+        } catch (e) {
+          blogTarget = pathMatch[1].replace(/\.html$/i, "");
+        }
+      }
+    }
 
     if (!blogTarget && hash) {
       const match = hash.match(/#(?:blog|story)=([^&]+)/i) || hash.match(/^#blogs\/([^\/&]+)/i);
       if (match) {
+        cameFromLegacy = true;
         try {
           blogTarget = decodeURIComponent(match[1]);
         } catch (e) {
@@ -223,49 +274,81 @@ document.addEventListener("DOMContentLoaded", async () => {
       switchBlogTab(prefSec === 0 ? "personal" : "tech");
 
       if (found.has_static_html && found.url) {
-        const card = document.querySelector(`a[href*="${CSS.escape(found.url)}"]`);
+        const cleanUrl = sanitizeUrl(found.url).replace(/\.html$/i, "");
+        const card = document.querySelector(`a[href*="${CSS.escape(cleanUrl)}"]`);
         if (card) {
           card.scrollIntoView({ behavior: "smooth", block: "center" });
         }
       } else {
-        openStoryModal(found);
+        openStoryModal(found, false);
+        const slugOrId = found.slug || found.id;
+        if (cameFromLegacy && slugOrId) {
+          navigateHistory("/blogs/" + encodeURIComponent(slugOrId), "replace");
+        }
       }
     }
   }
 
-  function handleUrlHash() {
+  function handleRoute() {
     let target = "";
     const rawHash = (window.location.hash || "").replace(/^#/, "").trim();
-    const rawPath = (window.location.pathname || "").replace(/^\//, "").trim().toLowerCase();
+    const rawPath = (window.location.pathname || "").replace(/^\/+|\/+$/g, "").trim().toLowerCase();
+    const cleanHash = rawHash.toLowerCase();
 
-    if (rawHash.toLowerCase().startsWith("blog=") || rawHash.toLowerCase().startsWith("story=") || rawHash.toLowerCase().startsWith("blogs/")) {
+    const isBlogDetailRoute = /^blogs\/[^\/]+$/i.test(rawPath) ||
+      cleanHash.startsWith("blog=") ||
+      cleanHash.startsWith("story=") ||
+      cleanHash.startsWith("blogs/");
+
+    // Close story modal cleanly when browser Back navigates away from /blogs/<slug>
+    const modal = document.getElementById("personalStoryModal");
+    if (!isBlogDetailRoute && modal && !modal.classList.contains("hidden")) {
+      closeStoryModal(false);
+    }
+
+    if (isBlogDetailRoute) {
       switchTab("blogs", false);
       checkAndOpenSharedBlog();
       return;
     }
 
-    const cleanHash = rawHash.toLowerCase();
     if (cleanHash === "extras/typing-tutor" || rawPath === "extras/typing-tutor") {
       switchTab("extras", false);
+      if (cleanHash === "extras/typing-tutor") {
+        navigateHistory("/extras/typing-tutor", "replace");
+      }
       if (window.SuperTypistApp && typeof window.SuperTypistApp.open === "function") {
         window.SuperTypistApp.open(false);
       }
       return;
     }
 
+    // Upgrade legacy #tab or /home links silently to clean slash paths
+    if (cleanHash === "home" || rawPath === "home") {
+      switchTab("home", true, "replace");
+      return;
+    }
+
     if (cleanHash && VALID_TABS.includes(cleanHash)) {
-      target = cleanHash;
-    } else if (rawPath && VALID_TABS.includes(rawPath)) {
+      switchTab(cleanHash, true, "replace");
+      return;
+    }
+
+    if (rawPath && VALID_TABS.includes(rawPath)) {
       target = rawPath;
     } else {
       target = "home";
     }
 
     switchTab(target, false);
+    if (target === "extras" && window.SuperTypistApp && typeof window.SuperTypistApp.isOpen === "function" && window.SuperTypistApp.isOpen()) {
+      window.SuperTypistApp.close(false);
+    }
   }
 
-  handleUrlHash();
-  window.addEventListener("hashchange", handleUrlHash);
+  handleRoute();
+  window.addEventListener("popstate", handleRoute);
+  window.addEventListener("hashchange", handleRoute);
 
   // --------------------------------------------------------------------------
   // 3. SUB-TAB CONTROLLERS (Career & Blogs)
@@ -571,11 +654,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   function getBlogShareUrl(post) {
     const base = window.location.origin;
     if (post && post.has_static_html && post.url) {
-      const cleanPath = post.url.replace(/^\/?/, "");
+      const cleanPath = post.url.replace(/^\/?/, "").replace(/\.html$/i, "");
       return `${base}/${cleanPath}`;
     }
     const key = (post && (post.slug || post.id)) || "";
-    return `${base}/#blog=${encodeURIComponent(key)}`;
+    return `${base}/blogs/${encodeURIComponent(key)}`;
   }
 
   function sanitizeRenderedMarkdown(html) {
@@ -587,7 +670,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  function openStoryModal(story) {
+  function openStoryModal(story, updateUrl = true) {
     const modal = document.getElementById("personalStoryModal");
     if (!modal || !story) return;
 
@@ -637,10 +720,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
 
-    if (window.history && window.history.replaceState) {
+    document.title = `${storyTitle} — Saroj Parajuli`;
+    if (updateUrl) {
       const slugOrId = story.slug || story.id;
       if (slugOrId) {
-        window.history.replaceState(null, "", "#blog=" + encodeURIComponent(slugOrId));
+        navigateHistory("/blogs/" + encodeURIComponent(slugOrId), "push");
       }
     }
 
@@ -651,13 +735,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (closeBtn) closeBtn.focus();
   }
 
-  function closeStoryModal() {
+  function closeStoryModal(updateUrl = true) {
     const modal = document.getElementById("personalStoryModal");
     if (!modal) return;
     modal.classList.add("hidden");
     document.body.classList.remove("overflow-hidden");
-    if (window.history && window.history.replaceState) {
-      window.history.replaceState(null, "", "#blogs");
+    document.title = TAB_TITLES.blogs;
+    if (updateUrl) {
+      navigateHistory("/blogs", "push");
     }
     if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
       lastFocusedBeforeModal.focus();
@@ -670,16 +755,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   const storyModalEl = document.getElementById("personalStoryModal");
 
   // Note: #shareStoryModalBtn is handled cleanly once via js/blog-share.js global delegation
-  if (closeStoryBtn) closeStoryBtn.addEventListener("click", closeStoryModal);
-  if (closeStoryBottomBtn) closeStoryBottomBtn.addEventListener("click", closeStoryModal);
+  if (closeStoryBtn) closeStoryBtn.addEventListener("click", () => closeStoryModal(true));
+  if (closeStoryBottomBtn) closeStoryBottomBtn.addEventListener("click", () => closeStoryModal(true));
   if (storyModalEl) {
     storyModalEl.addEventListener("click", (e) => {
-      if (e.target === storyModalEl) closeStoryModal();
+      if (e.target === storyModalEl) closeStoryModal(true);
     });
   }
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && storyModalEl && !storyModalEl.classList.contains("hidden")) {
-      closeStoryModal();
+      closeStoryModal(true);
     }
   });
 
@@ -711,7 +796,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let primaryActionHtml = "";
 
     if (isStatic) {
-      const safePostUrl = escapeHTML(sanitizeUrl(post.url));
+      const safePostUrl = escapeHTML(sanitizeUrl(post.url).replace(/\.html$/i, ""));
       titleHtml = `
         <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 group-hover:text-sky-700 dark:group-hover:text-sky-400 transition-colors leading-snug">
           <a href="${safePostUrl}" class="focus:outline-none hover:underline" title="Read: ${escapeHTML(title)}">
@@ -1117,7 +1202,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return trimmed;
     }
     if (!/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
-      return trimmed;
+      return "/" + trimmed.replace(/^\.?\//, "");
     }
     return "#";
   }

@@ -142,7 +142,7 @@
                 content: b.content,
                 excerpt: b.excerpt,
                 summary: b.excerpt || (b.content ? (b.content.slice(0, 160) + "...") : ""),
-                url: hasStaticHtml ? `blogs/${b.slug}.html` : "",
+                url: hasStaticHtml ? `/blogs/${b.slug}` : "",
                 has_static_html: Boolean(hasStaticHtml)
               };
             });
@@ -159,7 +159,7 @@
 
         // Merge any newly published static/local posts from default_content.json not yet synced to Supabase
         try {
-          const localRes = await fetch("data/default_content.json");
+          const localRes = await fetch("/data/default_content.json");
           if (localRes.ok) {
             const localJson = await localRes.json();
             if (localJson && Array.isArray(localJson.posts)) {
@@ -235,7 +235,7 @@
 
       // 3. Try fetching static fallback JSON
       try {
-        const res = await fetch("data/default_content.json");
+        const res = await fetch("/data/default_content.json");
         if (res.ok) {
           const defaultData = await res.json();
           localStorage.setItem(cfg.STORAGE_KEY_CONTENT, JSON.stringify(defaultData));
