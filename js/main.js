@@ -808,65 +808,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     return 0;
   }
 
-  function renderLatestDailyDigestSpotlight(techPosts) {
-    const banner = document.getElementById("latestDailyDigestBanner");
-    if (!banner) return;
-
-    const latestDigest = techPosts.find(p => p.post_kind === "daily_digest" || p.is_automated);
-    if (!latestDigest) {
-      banner.classList.add("hidden");
-      banner.innerHTML = "";
-      return;
-    }
-
-    const shareUrl = getBlogShareUrl(latestDigest);
-    const postUrl = escapeHTML(sanitizeUrl(latestDigest.url || `/blogs/${latestDigest.slug}`).replace(/\.html$/i, ""));
-    const meta = latestDigest.editorial_meta || {};
-    const tldr = Array.isArray(meta.tldr) ? meta.tldr.slice(0, 3) : [];
-    const sourceCount = Number(meta.verified_sources_count || meta.source_count || 0);
-
-    const tldrHtml = tldr.length > 0
-      ? `<ul class="space-y-1.5 pt-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
-          ${tldr.map(b => `<li class="flex items-start gap-2"><span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0"></span><span>${escapeHTML(b)}</span></li>`).join("")}
-        </ul>`
-      : `<p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed pt-1">${escapeHTML(latestDigest.summary || latestDigest.excerpt || "")}</p>`;
-
-    banner.innerHTML = `
-      <div class="relative overflow-hidden p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-sky-500/10 via-white to-cyan-500/5 dark:from-sky-500/15 dark:via-midnight-800 dark:to-cyan-500/10 border border-sky-500/30 shadow-lg space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-600 text-white font-bold uppercase tracking-wider">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
-              Latest Daily AI &amp; Tech Top 10
-            </span>
-            <span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-midnight-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold">${escapeHTML(latestDigest.date || "Today")}</span>
-            ${sourceCount > 0 ? `<span class="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold">${sourceCount} Verified Sources</span>` : ""}
-          </div>
-          <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400">${escapeHTML(latestDigest.read_time || "6 min read")}</span>
-        </div>
-
-        <div class="space-y-1.5">
-          <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
-            <a href="${postUrl}" class="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">${escapeHTML(latestDigest.title)}</a>
-          </h3>
-          ${tldrHtml}
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2.5 pt-1">
-          <a href="${postUrl}" class="btn-anim btn-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs">
-            <span>Read Full Top 10 Briefing</span>
-            <svg class="w-4 h-4 btn-icon-right" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-          </a>
-          <button type="button" data-share-blog data-blog-title="${escapeHTML(latestDigest.title)}" data-blog-url="${escapeHTML(shareUrl)}" class="share-blog-btn btn-anim btn-secondary inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/90 hover:bg-slate-100 dark:bg-midnight-900 dark:hover:bg-midnight-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs">
-            <svg class="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-            <span>Share Briefing</span>
-          </button>
-        </div>
-      </div>
-    `;
-    banner.classList.remove("hidden");
-  }
-
   function buildBlogCard(post, index, totalCount, isPersonalPane) {
     const sn = String(totalCount - index).padStart(2, "0");
     const isDailyDigest = post.post_kind === "daily_digest" || post.is_automated;
@@ -932,10 +873,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       `;
     }
 
-    const dateLabel = isPersonalPane ? "Written" : (isDailyDigest ? "Briefing" : "Posted");
-    const autoBadgeHtml = isDailyDigest
-      ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 uppercase font-mono font-semibold text-[10px] tracking-wider">Daily Top 10</span>`
-      : "";
+    const dateLabel = isPersonalPane ? "Written" : "Posted";
 
     card.innerHTML = `
       <div class="flex-shrink-0 flex items-center gap-3">
@@ -950,7 +888,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       <div class="flex-grow space-y-2 min-w-0">
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          ${autoBadgeHtml}
           <span class="badge-sky px-2.5 py-0.5 rounded-md uppercase font-mono font-semibold text-[10px] tracking-wider">${escapeHTML(category)}</span>
           <span class="sm:hidden text-slate-600 dark:text-slate-400 font-mono text-[11px]">${escapeHTML(date)}</span>
           <span class="text-slate-400 dark:text-slate-600 font-mono text-[11px]">&middot;</span>
@@ -1150,7 +1087,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (countDigests) countDigests.textContent = String(digestCount);
 
     bindTechBlogControls();
-    renderLatestDailyDigestSpotlight(techPosts);
     renderFilteredTechPosts();
 
     if (personalContainer) {
@@ -1407,14 +1343,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function sanitizeUrl(url) {
     if (!url || typeof url !== "string") return "#";
-    const trimmed = url.trim();
-    if (/^(javascript|vbscript|data):/i.test(trimmed)) {
+    const trimmed = url.replace(/[\u0000-\u001F\u007F]/g, "").trim();
+    if (!trimmed || trimmed.startsWith("//")) return "#";
+    const compact = trimmed.replace(/\s+/g, "");
+    if (/^(javascript|vbscript|data):/i.test(compact)) {
       return "#";
     }
-    if (/^(https?:|mailto:|tel:|\/|#)/i.test(trimmed)) {
+    if (/^(https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i.test(trimmed)) {
       return trimmed;
     }
-    if (!/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(compact)) {
       return "/" + trimmed.replace(/^\.?\//, "");
     }
     return "#";

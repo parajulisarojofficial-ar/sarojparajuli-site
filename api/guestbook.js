@@ -5,6 +5,7 @@ if (typeof WebSocket === 'undefined') {
 }
 const { createClient } = require('@supabase/supabase-js');
 const crypto = require('crypto');
+const { verifyMutationOrigin, checkRateLimit } = require('./_lib/typing-security');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://qibqrnkvslgvgcowgabp.supabase.co';
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
@@ -129,9 +130,15 @@ function setCorsHeaders(req, res) {
 module.exports = async (req, res) => {
   setCorsHeaders(req, res);
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
+  }
+
+  if ((req.method === 'POST' || req.method === 'DELETE') && !verifyMutationOrigin(req)) {
+    return res.status(403).json({ error: 'Cross-site request blocked.' });
   }
 
   if (!supabase) {
@@ -246,6 +253,12 @@ module.exports = async (req, res) => {
     const adminKey = req.headers['x-admin-key'];
     if (!adminKey || typeof adminKey !== 'string' || !safeCompare(adminKey, ADMIN_SECRET_KEY)) {
       recordAuthFailure(ip);
+      if (supabase) {
+        const rl = await checkRateLimit(supabase, `admin_auth:${ip}`, MAX_AUTH_FAILURES, 900);
+        if (!rl.allowed) {
+          return res.status(429).json({ error: 'Too many failed authentication attempts. Please try again later.' });
+        }
+      }
       return res.status(401).json({ error: 'Unauthorized: Invalid admin credentials.' });
     }
 

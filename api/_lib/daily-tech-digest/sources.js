@@ -120,20 +120,108 @@ function parseRssOrAtom(xml, feedMeta) {
   return items;
 }
 
+function isPrivateOrBlockedHost(hostname) {
+  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!h) return true;
+  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || h.endsWith('.localhost')) {
+    return true;
+  }
+  // Block IPv6 loopback, link-local, unique-local, and IPv4-mapped IPv6
+  if (h.includes(':')) {
+    if (h === '::1' || h === '::' || /^fe[89ab][0-9a-f]:/i.test(h) || /^f[cd][0-9a-f]{2}:/i.test(h) || h.startsWith('::ffff:')) {
+      return true;
+    }
+  }
+  // Block raw IPv4 private, loopback, link-local (169.254.169.254 cloud metadata), CGNAT, and 0.0.0.0/8
+  const ipv4Match = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const [a, b] = [Number(ipv4Match[1]), Number(ipv4Match[2])];
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+  }
+  // Block pure decimal / hex / octal IP tricks (e.g. http://2130706433 or 0x7f000001)
+  if (/^(0x[0-9a-f]+|\d+)$/i.test(h)) return true;
+  return false;
+}
+
+function isSafeExternalUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+    if (u.username || u.password) return false;
+    if (u.port && u.port !== '80' && u.port !== '443') return false;
+    if (isPrivateOrBlockedHost(u.hostname)) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function readTextCapped(resp, maxBytes = 512 * 1024) {
+  if (!resp.body || typeof resp.body.getReader !== 'function') {
+    const txt = await resp.text();
+    return txt.slice(0, maxBytes);
+  }
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: false });
+  let total = 0;
+  let out = '';
+  try {
+    while (total < maxBytes) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value) {
+        const remaining = maxBytes - total;
+        const slice = value.byteLength > remaining ? value.subarray(0, remaining) : value;
+        total += slice.byteLength;
+        out += decoder.decode(slice, { stream: true });
+      }
+    }
+    out += decoder.decode();
+  } finally {
+    try { await reader.cancel(); } catch (e) {}
+  }
+  return out;
+}
+
 async function fetchWithTimeout(url, timeoutMs = 10000, headers = {}) {
+  let currentUrl = String(url || '').trim();
+  if (!isSafeExternalUrl(currentUrl)) {
+    throw new Error('Blocked unsafe external URL (SSRF guard)');
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const resp = await fetch(url, {
-      signal: controller.signal,
-      redirect: 'follow',
-      headers: {
-        'User-Agent': USER_AGENT,
-        Accept: 'application/rss+xml, application/atom+xml, application/xml, application/json, text/xml, */*',
-        ...headers
+    for (let hop = 0; hop < 4; hop++) {
+      const resp = await fetch(currentUrl, {
+        signal: controller.signal,
+        redirect: 'manual',
+        headers: {
+          'User-Agent': USER_AGENT,
+          Accept: 'application/rss+xml, application/atom+xml, application/xml, application/json, text/xml, */*',
+          ...headers
+        }
+      });
+
+      if (resp.status >= 300 && resp.status < 400) {
+        const loc = resp.headers.get('location');
+        if (!loc) return resp;
+        const nextUrl = new URL(loc, currentUrl).href;
+        if (!isSafeExternalUrl(nextUrl)) {
+          throw new Error('Blocked unsafe redirect target (SSRF guard)');
+        }
+        currentUrl = nextUrl;
+        continue;
       }
-    });
-    return resp;
+
+      return resp;
+    }
+    throw new Error('Too many redirects');
   } finally {
     clearTimeout(timer);
   }
@@ -277,6 +365,8 @@ module.exports = {
   RSS_FEEDS,
   USER_AGENT,
   stripHtmlTags,
+  isSafeExternalUrl,
+  readTextCapped,
   fetchWithTimeout,
   ingestAllSources
 };

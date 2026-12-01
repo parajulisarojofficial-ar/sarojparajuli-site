@@ -408,19 +408,19 @@
         }
       } catch (e) {}
 
-      // 2. Fallback: direct Supabase read (still masks email/phone on public display)
+      // 2. Fallback: direct Supabase read (PII column sender_contact is protected server-side)
       if (sbClient) {
         try {
           const { data, error } = await sbClient
             .from("guestbook_messages")
-            .select("id, sender_name, sender_contact, message, created_at")
+            .select("id, sender_name, message, created_at")
             .order("created_at", { ascending: false })
             .limit(50);
 
           if (!error && Array.isArray(data)) {
             return data.map(row => ({
               ...row,
-              sender_contact: adminKey ? row.sender_contact : this.sanitizePublicContact(row.sender_contact)
+              sender_contact: null
             }));
           }
         } catch (e) {

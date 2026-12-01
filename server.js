@@ -192,76 +192,9 @@ app.get('/api/content', async (req, res) => {
   }
 });
 
-// 3. Save / Update Site Content (Protected strictly via x-admin-key header)
-app.post('/api/content', adminLimiter, async (req, res) => {
-  if (!ADMIN_SECRET_KEY) {
-    return res.status(500).json({ error: 'Admin authentication is not configured on the server.' });
-  }
-
-  const adminKey = req.headers['x-admin-key'];
-  if (!adminKey || typeof adminKey !== 'string' || !safeCompare(adminKey, ADMIN_SECRET_KEY)) {
-    return res.status(401).json({ error: 'Unauthorized: Invalid admin credentials.' });
-  }
-
-  if (req.body && req.body.action === 'verify') {
-    return res.json({ success: true, message: 'Authentication verified.' });
-  }
-
-  const { payload } = req.body || {};
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    return res.status(400).json({ error: 'Invalid payload format.' });
-  }
-
-  if (JSON.stringify(payload).length > 2000000) {
-    return res.status(413).json({ error: 'Payload exceeds maximum limit (2MB).' });
-  }
-
-  try {
-    const { error } = await supabase.from('site_content').upsert({
-      id: 'main',
-      payload: payload,
-      updated_at: new Date().toISOString()
-    });
-
-    if (error) throw error;
-
-    if (Array.isArray(payload.posts)) {
-      for (const post of payload.posts) {
-        if (!post || typeof post !== 'object' || (!post.slug && !post.title)) continue;
-        const blogRecord = {
-          title: String(post.title || '').slice(0, 300),
-          slug: post.slug ? String(post.slug).slice(0, 200) : null,
-          category: String(post.category || 'Tech Updates').slice(0, 100),
-          cover_image: post.image ? String(post.image).slice(0, 500) : null,
-          excerpt: String(post.excerpt || post.summary || '').slice(0, 1000),
-          content: String(post.body || post.content || post.excerpt || post.summary || ''),
-          blog_type: post.blog_type === 'personal' || post.preferred_section === 0 ? 'personal' : 'tech',
-          preferred_section: typeof post.preferred_section === 'number' ? post.preferred_section : (post.blog_type === 'personal' ? 0 : 1),
-          is_published: post.is_published !== false,
-          updated_at: new Date().toISOString()
-        };
-        if (post.id && UUID_REGEX.test(post.id)) {
-          blogRecord.id = post.id;
-        }
-        if (blogRecord.slug) {
-          await supabase.from('blogs').upsert(blogRecord, { onConflict: 'slug' });
-        }
-      }
-    }
-
-    try {
-      const localPath = path.join(__dirname, 'data', 'default_content.json');
-      fs.writeFileSync(localPath, JSON.stringify(payload, null, 2), 'utf8');
-    } catch (fsErr) {
-      console.warn('Could not write local data backup:', fsErr.message);
-    }
-
-    return res.json({ success: true, message: 'Content synced live to Supabase & local backup.' });
-  } catch (err) {
-    console.error('[server /api/content POST]', err);
-    return res.status(500).json({ error: 'Failed to update site content.' });
-  }
-});
+// 3. Save / Update Site Content (Delegates to unified hardened Vercel handler)
+const contentApiHandler = require('./api/content');
+app.post('/api/content', adminLimiter, (req, res) => contentApiHandler(req, res));
 
 // 4. Get Guestbook Messages (Masks PII unless admin-authenticated)
 app.get('/api/guestbook', async (req, res) => {

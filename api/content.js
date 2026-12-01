@@ -7,6 +7,7 @@ const { createClient } = require('@supabase/supabase-js');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { verifyMutationOrigin, checkRateLimit } = require('./_lib/typing-security');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://qibqrnkvslgvgcowgabp.supabase.co';
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
@@ -132,6 +133,12 @@ module.exports = async (req, res) => {
   // 2. POST - Admin Verification or Content Update
   if (req.method === 'POST') {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+
+    if (!verifyMutationOrigin(req)) {
+      return res.status(403).json({ error: 'Cross-site request blocked.' });
+    }
 
     if (!ADMIN_SECRET_KEY) {
       return res.status(500).json({ error: 'Admin authentication is not configured on the server.' });
@@ -146,6 +153,12 @@ module.exports = async (req, res) => {
     const adminKey = req.headers['x-admin-key'];
     if (!adminKey || typeof adminKey !== 'string' || !safeCompare(adminKey, ADMIN_SECRET_KEY)) {
       recordAuthFailure(clientIp);
+      if (supabase) {
+        const rl = await checkRateLimit(supabase, `admin_auth:${clientIp}`, MAX_AUTH_FAILURES, 900);
+        if (!rl.allowed) {
+          return res.status(429).json({ error: 'Too many failed authentication attempts. Please try again later.' });
+        }
+      }
       return res.status(401).json({ error: 'Unauthorized: Invalid admin credentials.' });
     }
 

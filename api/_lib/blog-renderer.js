@@ -30,10 +30,14 @@ function escapeXml(str) {
 
 function sanitizeUrl(url) {
   if (!url || typeof url !== 'string') return '#';
-  const trimmed = url.trim();
-  if (/^(javascript|vbscript|data):/i.test(trimmed)) return '#';
-  if (/^(https?:|mailto:|tel:|\/|#)/i.test(trimmed)) return trimmed;
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+  const trimmed = url.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  if (!trimmed) return '#';
+  // Block protocol-relative open redirects (e.g. //evil.com)
+  if (trimmed.startsWith('//')) return '#';
+  const compact = trimmed.replace(/\s+/g, '');
+  if (/^(javascript|vbscript|data):/i.test(compact)) return '#';
+  if (/^(https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i.test(trimmed)) return trimmed;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(compact)) {
     return '/' + trimmed.replace(/^\.?\//, '');
   }
   return '#';
@@ -400,8 +404,13 @@ function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null } = {})
     keywords: tags.length > 0 ? tags.join(', ') : category
   };
 
-  // Safely escape closing script tags inside JSON-LD
-  const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
+  // Safely escape all script-breaking & line-separator characters inside JSON-LD (OWASP)
+  const safeJsonLd = JSON.stringify(jsonLd)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
 
   const tagsHtml = tags.length > 0
     ? `<div class="flex flex-wrap items-center gap-1.5 pt-2">
@@ -585,9 +594,6 @@ function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null } = {})
           <a href="/blogs" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs tracking-wider uppercase transition shadow-lg shadow-sky-600/20">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
             <span>All Blogs &amp; Briefings</span>
-          </a>
-          <a href="/rss.xml" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-semibold text-xs tracking-wider uppercase transition">
-            <span>RSS Feed</span>
           </a>
           <button type="button" data-share-blog data-blog-title="${escapeHtml(title)}" data-blog-url="${escapeHtml(canonicalUrl)}" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 font-semibold text-xs tracking-wider uppercase transition shadow-sm">
             <span>Share This Article</span>

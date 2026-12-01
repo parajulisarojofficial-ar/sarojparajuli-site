@@ -28,16 +28,20 @@ module.exports = async (req, res) => {
     .trim()
     .slice(0, 200);
 
-  if (!slug) {
+  const RESERVED_SLUGS = new Set(['blog_template', 'readme']);
+  if (!slug || RESERVED_SLUGS.has(slug.toLowerCase())) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     return res.status(404).send(renderNotFoundPage(''));
   }
 
-  // If a handcrafted standalone static HTML file exists in blogs/, serve it directly
-  const staticFilePath = path.join(process.cwd(), 'blogs', `${slug}.html`);
-  if (fs.existsSync(staticFilePath)) {
+  // If a handcrafted standalone static HTML file exists in blogs/, verify path containment before serving
+  const blogsRoot = path.resolve(process.cwd(), 'blogs');
+  const staticFilePath = path.resolve(blogsRoot, `${slug}.html`);
+  if (staticFilePath.startsWith(blogsRoot + path.sep) && fs.existsSync(staticFilePath)) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
     if (req.method === 'HEAD') return res.status(200).end();
     return res.status(200).send(fs.readFileSync(staticFilePath, 'utf8'));

@@ -5,7 +5,7 @@
  * ============================================================================
  */
 
-const { fetchWithTimeout, stripHtmlTags } = require('./sources');
+const { fetchWithTimeout, readTextCapped, stripHtmlTags } = require('./sources');
 
 const STOP_WORDS = new Set([
   'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of',
@@ -297,7 +297,7 @@ async function enrichClustersWithSnippets(clusters, { concurrency = 10 } = {}) {
         if (resp.ok) {
           const contentType = resp.headers.get('content-type') || '';
           if (contentType.includes('text/html')) {
-            const rawHtml = await resp.text();
+            const rawHtml = await readTextCapped(resp, 512 * 1024);
             const extracted = extractReadableTextFromHtml(rawHtml);
             if (extracted.length > excerptText.length) {
               excerptText = extracted;

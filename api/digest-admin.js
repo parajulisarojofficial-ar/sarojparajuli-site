@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
 const { pingIndexNow } = require('./_lib/daily-tech-digest/notify');
 const { runDigestPipeline } = require('./_lib/daily-tech-digest/index');
+const { verifyMutationOrigin, checkRateLimit } = require('./_lib/typing-security');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://qibqrnkvslgvgcowgabp.supabase.co';
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -89,8 +90,14 @@ const supabase = SUPABASE_URL && SUPABASE_SERVICE_KEY
 module.exports = async (req, res) => {
   setCorsHeaders(req, res);
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
 
   if (req.method === 'OPTIONS') return res.status(204).end();
+
+  if (req.method === 'POST' && !verifyMutationOrigin(req)) {
+    return res.status(403).json({ error: 'Cross-site request blocked.' });
+  }
 
   if (!ADMIN_SECRET_KEY) {
     return res.status(500).json({ error: 'Admin authentication is not configured on the server.' });
@@ -104,6 +111,12 @@ module.exports = async (req, res) => {
   const adminKey = req.headers['x-admin-key'];
   if (!adminKey || typeof adminKey !== 'string' || !safeCompare(adminKey, ADMIN_SECRET_KEY)) {
     recordAuthFailure(ip);
+    if (supabase) {
+      const rl = await checkRateLimit(supabase, `admin_auth:${ip}`, MAX_AUTH_FAILURES, 900);
+      if (!rl.allowed) {
+        return res.status(429).json({ error: 'Too many failed authentication attempts. Please try again later.' });
+      }
+    }
     return res.status(401).json({ error: 'Unauthorized: Invalid admin credentials.' });
   }
   authFailures.delete(ip);
@@ -237,7 +250,7 @@ module.exports = async (req, res) => {
       return res.status(400).json({ error: 'Unknown action.' });
     } catch (err) {
       console.error('[api/digest-admin POST]', err);
-      return res.status(500).json({ error: err.message || 'Action failed.' });
+      return res.status(500).json({ error: 'Unable to complete requested action right now.' });
     }
   }
 
