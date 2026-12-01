@@ -28,7 +28,13 @@ function getConfiguredProviders() {
     const geminiKey = process.env.GEMINI_API_KEY.trim();
     const preferredModel = (process.env.GEMINI_MODEL || '').trim();
     const geminiModels = Array.from(
-      new Set([preferredModel, 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.7-flash'].filter(Boolean))
+      new Set([
+        preferredModel,
+        'gemini-3.8-flash',
+        'gemini-flash-latest',
+        'gemini-flash-lite-latest',
+        'gemini-3.5-flash-lite'
+      ].filter(Boolean))
     );
     for (const model of geminiModels) {
       providers.push({
@@ -89,16 +95,26 @@ async function callGemini({ apiKey, model, systemPrompt, userPrompt, temperature
     }
   };
 
-  const resp = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 50000);
+  let resp;
+  try {
+    resp = await fetch(endpoint, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
     const msg = (data.error && data.error.message) || `HTTP ${resp.status}`;
-    throw new Error(`Gemini (${model}) error: ${msg}`);
+    const err = new Error(`Gemini (${model}) error: ${msg}`);
+    err.httpStatus = resp.status;
+    throw err;
   }
 
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
@@ -225,9 +241,13 @@ async function generateJson({ systemPrompt, userPrompt, temperature = 0.25, maxT
           tokensOutput: rawResult.tokensOutput
         };
       } catch (err) {
-        errors.push(`[${provider.name}#${attempt}] ${err.message}`);
+        errors.push(`[${provider.name}:${provider.model}#${attempt}] ${err.message}`);
+        // Fast-failover to next model immediately on capacity (503), quota (429), or retired model (404)
+        if (err.httpStatus === 503 || err.httpStatus === 429 || err.httpStatus === 404 || err.httpStatus === 400) {
+          break;
+        }
         if (attempt < 2) {
-          await new Promise((r) => setTimeout(r, 1500 * attempt));
+          await new Promise((r) => setTimeout(r, 1200 * attempt));
         }
       }
     }

@@ -278,7 +278,7 @@ function extractReadableTextFromHtml(html) {
 /**
  * Enriches top ranked clusters with clean article body snippets (safe fallback to RSS summary).
  */
-async function enrichClustersWithSnippets(clusters, { concurrency = 6 } = {}) {
+async function enrichClustersWithSnippets(clusters, { concurrency = 10 } = {}) {
   const results = new Array(clusters.length);
   let cursor = 0;
 
@@ -290,7 +290,7 @@ async function enrichClustersWithSnippets(clusters, { concurrency = 6 } = {}) {
       let liveStatus = null;
 
       try {
-        const resp = await fetchWithTimeout(cluster.url, 8000, {
+        const resp = await fetchWithTimeout(cluster.url, 4500, {
           Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
         });
         liveStatus = resp.status;
