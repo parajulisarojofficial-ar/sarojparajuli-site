@@ -173,13 +173,13 @@ function renderSafeMarkdown(markdown) {
       const level = headingMatch[1].length;
       const text = headingMatch[2].trim();
 
-      // Special badge styling for numbered Top 10 items like "### 01. ..." or "### 1. ..."
+      // Special badge styling & anchor IDs for numbered Top 10 items ("### 01. ...")
       const topTenMatch = level === 3 && text.match(/^(0?[1-9]|10)[.)]\s+(.+)$/);
       if (topTenMatch) {
         const rank = String(topTenMatch[1]).padStart(2, '0');
         const headline = topTenMatch[2];
         html.push(
-          `<h3 class="mt-8 mb-3 pt-5 border-t border-slate-200/80 dark:border-slate-800/80 flex items-start gap-3 text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug">` +
+          `<h3 id="story-${rank}" class="scroll-mt-24 mt-8 mb-3 pt-5 border-t border-slate-200/80 dark:border-slate-800/80 flex items-start gap-3 text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug">` +
             `<span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-700 dark:text-sky-300 font-mono text-xs font-extrabold shrink-0 mt-0.5">${rank}</span>` +
             `<span>${renderInlineMarkdown(headline)}</span>` +
           `</h3>`
@@ -338,6 +338,92 @@ function renderSourcesSection(sources) {
   `;
 }
 
+function extractTopTenToc(markdown) {
+  const items = [];
+  const lines = String(markdown || '').replace(/\r\n/g, '\n').split('\n');
+  for (const line of lines) {
+    const m = line.trim().match(/^###\s+(0?[1-9]|10)[.)]\s+(.+)$/);
+    if (m) {
+      const rank = String(m[1]).padStart(2, '0');
+      const headline = m[2].replace(/\*\*/g, '').replace(/`/g, '').trim();
+      items.push({ rank, position: Number(m[1]), id: `story-${rank}`, headline });
+    }
+  }
+  return items;
+}
+
+function renderTopTenToc(tocItems) {
+  if (!Array.isArray(tocItems) || tocItems.length < 3) return '';
+  const links = tocItems
+    .map(
+      (item) =>
+        `<li><a href="#${item.id}" class="flex items-start gap-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 transition">` +
+          `<span class="font-mono text-[11px] font-bold text-sky-600 dark:text-sky-400 shrink-0 mt-0.5">${item.rank}</span>` +
+          `<span class="hover:underline">${escapeHtml(item.headline)}</span>` +
+        `</a></li>`
+    )
+    .join('\n');
+
+  return `
+    <nav aria-label="In today's Top 10" class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+      <div class="font-mono text-[11px] uppercase tracking-widest text-sky-600 dark:text-sky-400 font-bold">Quick Jump &bull; Top ${tocItems.length} Stories</div>
+      <ol class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">${links}</ol>
+    </nav>`;
+}
+
+function renderFaqSection(faqs) {
+  if (!Array.isArray(faqs) || faqs.length === 0) return '';
+  const valid = faqs.filter((f) => f && f.question && f.answer).slice(0, 5);
+  if (valid.length === 0) return '';
+
+  const cards = valid
+    .map(
+      (f) => `
+      <details class="group p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800" open>
+        <summary class="cursor-pointer font-semibold text-sm sm:text-base text-slate-900 dark:text-white list-none flex items-center justify-between gap-2">
+          <span>${escapeHtml(f.question)}</span>
+          <span class="text-sky-500 font-mono text-xs shrink-0">+</span>
+        </summary>
+        <p class="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(f.answer)}</p>
+      </details>`
+    )
+    .join('\n');
+
+  return `
+    <section class="mt-10 pt-6 border-t border-slate-200 dark:border-slate-800 space-y-3">
+      <h2 class="font-mono text-xs uppercase tracking-widest text-sky-600 dark:text-sky-400 font-bold">Key Questions Answered</h2>
+      <div class="space-y-2.5">${cards}</div>
+    </section>`;
+}
+
+function renderRelatedArticles(relatedPosts) {
+  if (!Array.isArray(relatedPosts) || relatedPosts.length === 0) return '';
+  const cards = relatedPosts
+    .slice(0, 4)
+    .map((p) => {
+      const href = `/blogs/${encodeURIComponent(p.slug)}`;
+      const dateStr = formatHumanDate(p.digest_date || p.created_at);
+      return `
+        <a href="${href}" class="group p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 hover:border-sky-500/40 transition flex flex-col justify-between gap-2">
+          <div class="space-y-1">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-sky-600 dark:text-sky-400 font-semibold">${escapeHtml(p.category || 'Tech Updates')}</span>
+            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-sky-600 dark:group-hover:text-sky-400 leading-snug line-clamp-2">${escapeHtml(p.title)}</h3>
+          </div>
+          <span class="text-[11px] font-mono text-slate-500">${escapeHtml(dateStr)} &rarr;</span>
+        </a>`;
+    })
+    .join('\n');
+
+  return `
+    <section aria-label="More publications" class="mt-10 pt-6 border-t border-slate-200 dark:border-slate-800 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="font-mono text-xs uppercase tracking-widest text-sky-600 dark:text-sky-400 font-bold">More From Saroj&rsquo;s Tech Desk</h2>
+        <a href="/blogs/archive" class="text-xs font-mono text-slate-500 hover:text-sky-400 hover:underline">Full Archive &rarr;</a>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${cards}</div>
+    </section>`;
+}
+
 function renderPrevNextNav(prevDigest, nextDigest) {
   if (!prevDigest && !nextDigest) return '';
   const prevHtml = prevDigest
@@ -357,52 +443,124 @@ function renderPrevNextNav(prevDigest, nextDigest) {
   return `<nav aria-label="Daily briefing navigation" class="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-3">${prevHtml}${nextHtml}</nav>`;
 }
 
-function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null } = {}) {
+function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null, relatedPosts = [] } = {}) {
   const isDailyDigest = blog.post_kind === 'daily_digest' || Boolean(blog.is_automated);
   const isPersonal = blog.preferred_section === 0 || blog.blog_type === 'personal';
   const title = blog.title || 'Article';
+  const meta = blog.editorial_meta || {};
+  const seoTitle = (meta.seo_title && String(meta.seo_title).trim()) || title;
   const description = (blog.excerpt || title).replace(/\s+/g, ' ').trim().slice(0, 260);
   const canonicalUrl = `${SITE_ORIGIN}/blogs/${encodeURIComponent(blog.slug)}`;
-  const ogImage = resolveOgImage(blog.cover_image);
+  const ogImage = blog.cover_image
+    ? resolveOgImage(blog.cover_image)
+    : `${SITE_ORIGIN}/og/${encodeURIComponent(blog.slug)}.png`;
   const displayDate = formatHumanDate(blog.digest_date || blog.created_at);
   const readTime = blog.read_time || (isDailyDigest ? '6 min read' : '4 min read');
+  const readMinutes = Math.max(1, parseInt(String(readTime), 10) || 5);
   const category = blog.category || (isDailyDigest ? 'Daily AI & Tech Top 10' : (isPersonal ? 'Personal' : 'Tech Updates'));
   const tags = Array.isArray(blog.tags) ? blog.tags.filter(Boolean) : [];
-  const meta = blog.editorial_meta || {};
+  const rawContent = blog.content || blog.excerpt || '';
+  const wordCount = Number(meta.word_count) || rawContent.split(/\s+/).filter(Boolean).length;
   const verifiedSourceCount = Array.isArray(blog.sources) ? blog.sources.length : Number(meta.verified_sources_count || 0);
-  const bodyHtml = renderSafeMarkdown(blog.content || blog.excerpt || '');
+  const tocItems = isDailyDigest ? extractTopTenToc(rawContent) : [];
+  const tocHtml = isDailyDigest ? renderTopTenToc(tocItems) : '';
+  const bodyHtml = renderSafeMarkdown(rawContent);
+  const faqs = Array.isArray(meta.faqs) ? meta.faqs.filter((f) => f && f.question && f.answer) : [];
+  const faqHtml = renderFaqSection(faqs);
   const sourcesHtml = renderSourcesSection(blog.sources);
   const prevNextHtml = isDailyDigest ? renderPrevNextNav(prevDigest, nextDigest) : '';
+  const relatedHtml = renderRelatedArticles(relatedPosts);
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': isDailyDigest ? 'NewsArticle' : 'BlogPosting',
-    headline: title,
-    description,
-    image: [ogImage],
-    datePublished: blog.created_at || new Date().toISOString(),
-    dateModified: blog.updated_at || blog.created_at || new Date().toISOString(),
-    mainEntityOfPage: {
-      '@type': 'WebPage',
-      '@id': canonicalUrl
-    },
-    author: {
-      '@type': 'Person',
-      name: 'Saroj Parajuli',
-      url: SITE_ORIGIN
-    },
-    publisher: {
-      '@type': 'Person',
-      name: 'Saroj Parajuli',
-      url: SITE_ORIGIN,
-      logo: {
+  const citations = Array.isArray(blog.sources)
+    ? blog.sources.filter((s) => s && s.url && /^https?:\/\//i.test(s.url)).slice(0, 20).map((s) => s.url)
+    : [];
+
+  const graph = [
+    {
+      '@type': isDailyDigest ? 'NewsArticle' : 'BlogPosting',
+      '@id': `${canonicalUrl}#article`,
+      headline: title.slice(0, 110),
+      alternativeHeadline: seoTitle !== title ? seoTitle : undefined,
+      description,
+      inLanguage: 'en',
+      isAccessibleForFree: true,
+      wordCount,
+      timeRequired: `PT${readMinutes}M`,
+      image: {
         '@type': 'ImageObject',
-        url: `${SITE_ORIGIN}/assets/passport_photo.jpg`
-      }
+        url: ogImage,
+        width: 1200,
+        height: 630
+      },
+      datePublished: blog.created_at || new Date().toISOString(),
+      dateModified: blog.updated_at || blog.created_at || new Date().toISOString(),
+      mainEntityOfPage: {
+        '@type': 'WebPage',
+        '@id': canonicalUrl
+      },
+      author: {
+        '@type': 'Person',
+        '@id': `${SITE_ORIGIN}/#about`,
+        name: 'Saroj Parajuli',
+        url: SITE_ORIGIN
+      },
+      publisher: {
+        '@type': 'Person',
+        '@id': `${SITE_ORIGIN}/#about`,
+        name: 'Saroj Parajuli',
+        url: SITE_ORIGIN,
+        logo: {
+          '@type': 'ImageObject',
+          url: `${SITE_ORIGIN}/assets/passport_photo.jpg`
+        }
+      },
+      articleSection: category,
+      keywords: tags.length > 0 ? tags.join(', ') : category,
+      citation: citations.length > 0 ? citations : undefined
     },
-    articleSection: category,
-    keywords: tags.length > 0 ? tags.join(', ') : category
-  };
+    {
+      '@type': 'BreadcrumbList',
+      '@id': `${canonicalUrl}#breadcrumb`,
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_ORIGIN },
+        { '@type': 'ListItem', position: 2, name: 'Blogs & Tech Updates', item: `${SITE_ORIGIN}/blogs/archive` },
+        { '@type': 'ListItem', position: 3, name: seoTitle, item: canonicalUrl }
+      ]
+    }
+  ];
+
+  if (tocItems.length >= 5) {
+    graph.push({
+      '@type': 'ItemList',
+      '@id': `${canonicalUrl}#top10`,
+      name: title,
+      numberOfItems: tocItems.length,
+      itemListOrder: 'https://schema.org/ItemListOrderDescending',
+      itemListElement: tocItems.map((it) => ({
+        '@type': 'ListItem',
+        position: it.position,
+        name: it.headline,
+        url: `${canonicalUrl}#${it.id}`
+      }))
+    });
+  }
+
+  if (faqs.length > 0) {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': `${canonicalUrl}#faq`,
+      mainEntity: faqs.slice(0, 5).map((f) => ({
+        '@type': 'Question',
+        name: String(f.question),
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: String(f.answer)
+        }
+      }))
+    });
+  }
+
+  const jsonLd = { '@context': 'https://schema.org', '@graph': graph };
 
   // Safely escape all script-breaking & line-separator characters inside JSON-LD (OWASP)
   const safeJsonLd = JSON.stringify(jsonLd)
@@ -436,24 +594,30 @@ function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null } = {})
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${escapeHtml(title)} | Saroj Parajuli</title>
+  <title>${escapeHtml(seoTitle)} | Saroj Parajuli</title>
   <meta name="description" content="${escapeHtml(description)}">
   <meta name="author" content="Saroj Parajuli">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
   <link rel="alternate" type="application/rss+xml" title="Saroj Parajuli — Tech Updates & Daily AI Top 10" href="${SITE_ORIGIN}/rss.xml">
   <link rel="icon" type="image/jpeg" href="/assets/passport_photo.jpg">
 
-  <!-- OpenGraph & Twitter Social Preview Cards -->
+  <!-- OpenGraph & Twitter Social Preview Cards (1200x630 Google Discover Ready) -->
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Saroj Parajuli">
-  <meta property="og:title" content="${escapeHtml(title)}">
+  <meta property="og:title" content="${escapeHtml(seoTitle)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
   <meta property="og:image" content="${escapeHtml(ogImage)}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:alt" content="${escapeHtml(seoTitle)}">
   <meta property="article:published_time" content="${escapeHtml(blog.created_at || '')}">
+  <meta property="article:modified_time" content="${escapeHtml(blog.updated_at || blog.created_at || '')}">
   <meta property="article:section" content="${escapeHtml(category)}">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="${escapeHtml(title)}">
+  <meta name="twitter:title" content="${escapeHtml(seoTitle)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
   <meta name="twitter:image" content="${escapeHtml(ogImage)}">
 
@@ -574,13 +738,16 @@ function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null } = {})
       </header>
 
       ${automatedBannerHtml}
+      ${tocHtml}
 
       <section class="prose-article space-y-4 leading-relaxed text-slate-700 dark:text-slate-300">
         ${bodyHtml}
       </section>
 
+      ${faqHtml}
       ${sourcesHtml}
       ${prevNextHtml}
+      ${relatedHtml}
 
       <footer class="mt-12 pt-8 border-t border-slate-200 dark:border-slate-800 text-center space-y-4">
         <div class="flex items-center justify-center gap-3">
@@ -641,7 +808,7 @@ function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null } = {})
       if (fontDecreaseBtn) fontDecreaseBtn.addEventListener('click', () => { if (currentSizeIndex > 0) { currentSizeIndex--; updateFontSize(); } });
     })();
   </script>
-  <script src="/js/blog-share.js?v=20261202_digest1"></script>
+  <script src="/js/blog-share.js?v=20261202_seo1" defer></script>
 </body>
 </html>`;
 }

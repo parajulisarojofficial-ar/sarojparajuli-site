@@ -17,6 +17,7 @@ const supabase = SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPAB
 const STATIC_ENTRIES = [
   { loc: `${SITE_ORIGIN}/`, lastmod: '2026-12-01', changefreq: 'daily', priority: '1.0' },
   { loc: `${SITE_ORIGIN}/blogs`, lastmod: '2026-12-01', changefreq: 'daily', priority: '0.95' },
+  { loc: `${SITE_ORIGIN}/blogs/archive`, lastmod: '2026-12-01', changefreq: 'daily', priority: '0.9' },
   {
     loc: `${SITE_ORIGIN}/typing-tutor`,
     lastmod: '2026-11-30',
@@ -102,6 +103,11 @@ module.exports = async (req, res) => {
               ? row.cover_image
               : `${SITE_ORIGIN}/${row.cover_image.replace(/^\/+/, '')}`;
             entry.images.push({ loc: imgLoc, title: row.title || row.slug });
+          } else if (entry.images.length === 0 && row.post_kind === 'daily_digest') {
+            entry.images.push({
+              loc: `${SITE_ORIGIN}/og/${encodeURIComponent(row.slug)}.png`,
+              title: row.title || row.slug
+            });
           }
           entriesByLoc.set(loc, entry);
         }

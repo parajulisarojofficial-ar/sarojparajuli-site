@@ -1,7 +1,33 @@
+# sarojparajuli.com.np — Search Engine & AI Search Crawler Policy
 User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /admin
 Disallow: /admin.html
 
+# Explicitly welcome major search & AI answer engines (GEO)
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+# Sitemaps & AI Index
 Sitemap: https://sarojparajuli.com.np/sitemap.xml
+Sitemap: https://sarojparajuli.com.np/news-sitemap.xml
+# LLM Discovery Index: https://sarojparajuli.com.np/llms.txt

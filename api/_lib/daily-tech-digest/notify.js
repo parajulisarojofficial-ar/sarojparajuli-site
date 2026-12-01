@@ -183,7 +183,10 @@ async function pingIndexNow(slug) {
     urlList: [
       `${SITE_ORIGIN}/blogs/${encodeURIComponent(slug)}`,
       `${SITE_ORIGIN}/blogs`,
-      `${SITE_ORIGIN}/sitemap.xml`
+      `${SITE_ORIGIN}/blogs/archive`,
+      `${SITE_ORIGIN}/sitemap.xml`,
+      `${SITE_ORIGIN}/news-sitemap.xml`,
+      `${SITE_ORIGIN}/llms.txt`
     ]
   };
 

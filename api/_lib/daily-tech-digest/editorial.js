@@ -69,9 +69,10 @@ ${formatClustersForPrompt(clusters)}
 Return STRICT JSON with this EXACT structure:
 {
   "headline_theme": "Short punchy 5-9 word theme summarizing today's biggest shift (no quotes)",
+  "seo_title": "52-64 character Google Search title front-loading top 1-2 named companies/models + date (e.g. 'OpenAI Agents, NVIDIA Rubin Chips & Top 10 Tech (Dec 2)')",
   "title": "Daily AI & Tech Top 10 (${humanDate}): <Short Punchy Theme>",
-  "excerpt": "150-220 character crisp summary for SEO meta description and blog card preview.",
-  "tags": ["ai", "tech-news", "3-to-6-more-lowercase-hyphenated-tags"],
+  "excerpt": "140-158 character SEO meta description containing concrete named entities and why readers should click.",
+  "tags": ["ai", "tech-news", "3-to-6-exact-searchable-entity-tags-lowercase-hyphenated"],
   "tldr": [
     "Bullet 1: concise macro takeaway from today's top breakthrough (max 25 words)",
     "Bullet 2: second key industry/engineering shift today (max 25 words)",
@@ -91,7 +92,7 @@ Return STRICT JSON with this EXACT structure:
     {
       "rank": 1,
       "category": "Short 1-3 word domain tag",
-      "headline": "Clear, specific headline (no clickbait)",
+      "headline": "Clear, specific headline naming the company/model/project (no clickbait)",
       "what_happened": "2-3 concrete sentences grounded strictly in the cluster's evidence.",
       "why_it_matters": "1 sharp analytical sentence explaining downstream impact.",
       "source_cluster_ids": ["C1"]
@@ -104,12 +105,20 @@ Return STRICT JSON with this EXACT structure:
       "source_cluster_id": "C1"
     }
   ],
+  "faqs": [
+    {
+      "question": "Natural search query someone would type into Google or Perplexity about today's #1 story?",
+      "answer": "Concise 2-sentence direct factual answer grounded strictly in the source evidence."
+    }
+  ],
   "watch_tomorrow": "1-2 crisp sentences on the key trend or follow-up to watch next."
 }
 
 REQUIREMENTS CHECKLIST:
+- "seo_title" MUST be 48-68 characters, naming concrete companies/models/topics from today's Top 3 stories for maximum Google Search CTR.
 - "top_10" MUST contain EXACTLY 10 unique items (rank 1 through 10), each pointing to a valid cluster_id from the list above (no two items may share the same primary cluster_id).
 - "by_the_numbers" MUST contain 3 to 4 real quantitative metrics explicitly found in the <evidence> blocks (if fewer numbers exist in the sources, use concrete counts like model size, scores, dates, or funding amounts present in the text).
+- "faqs" MUST contain 3 concise, high-intent search Q&As grounded strictly in today's sources.
 - Keep total combined prose rich and informative (~1,200 to 1,900 words).`;
 }
 

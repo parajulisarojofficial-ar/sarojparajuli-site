@@ -87,35 +87,51 @@ module.exports = async (req, res) => {
       return res.status(404).send(renderNotFoundPage(slug));
     }
 
-    // For Daily Digests, fetch Previous Day & Next Day links cleanly
+    // Fetch Previous/Next Day links (for daily digests) + Related/Recent posts for internal SEO mesh
     let prevDigest = null;
     let nextDigest = null;
-    if (supabase && (blog.post_kind === 'daily_digest' || blog.is_automated) && blog.digest_date) {
-      const [prevRes, nextRes] = await Promise.all([
+    let relatedPosts = [];
+    if (supabase) {
+      const queries = [
         supabase
           .from('blogs')
-          .select('slug, title, digest_date, created_at')
+          .select('slug, title, category, digest_date, created_at')
           .eq('is_published', true)
-          .eq('post_kind', 'daily_digest')
-          .lt('digest_date', blog.digest_date)
-          .order('digest_date', { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-        supabase
-          .from('blogs')
-          .select('slug, title, digest_date, created_at')
-          .eq('is_published', true)
-          .eq('post_kind', 'daily_digest')
-          .gt('digest_date', blog.digest_date)
-          .order('digest_date', { ascending: true })
-          .limit(1)
-          .maybeSingle()
-      ]);
+          .neq('slug', slug)
+          .order('created_at', { ascending: false })
+          .limit(4)
+      ];
+
+      if ((blog.post_kind === 'daily_digest' || blog.is_automated) && blog.digest_date) {
+        queries.push(
+          supabase
+            .from('blogs')
+            .select('slug, title, digest_date, created_at')
+            .eq('is_published', true)
+            .eq('post_kind', 'daily_digest')
+            .lt('digest_date', blog.digest_date)
+            .order('digest_date', { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+          supabase
+            .from('blogs')
+            .select('slug, title, digest_date, created_at')
+            .eq('is_published', true)
+            .eq('post_kind', 'daily_digest')
+            .gt('digest_date', blog.digest_date)
+            .order('digest_date', { ascending: true })
+            .limit(1)
+            .maybeSingle()
+        );
+      }
+
+      const [relRes, prevRes, nextRes] = await Promise.all(queries);
+      if (relRes && !relRes.error && Array.isArray(relRes.data)) relatedPosts = relRes.data;
       if (prevRes && !prevRes.error && prevRes.data) prevDigest = prevRes.data;
       if (nextRes && !nextRes.error && nextRes.data) nextDigest = nextRes.data;
     }
 
-    const html = renderBlogHtmlPage(blog, { prevDigest, nextDigest });
+    const html = renderBlogHtmlPage(blog, { prevDigest, nextDigest, relatedPosts });
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400');
     if (req.method === 'HEAD') return res.status(200).end();

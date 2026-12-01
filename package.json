@@ -22,6 +22,7 @@
   "author": "Saroj Parajuli <contact@sarojparajuli.com.np>",
   "license": "MIT",
   "dependencies": {
+    "@resvg/resvg-wasm": "^2.6.2",
     "@supabase/supabase-js": "^2.49.1",
     "@vercel/schedules": "^0.0.3",
     "compression": "^1.7.4",

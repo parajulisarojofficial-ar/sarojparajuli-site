@@ -332,8 +332,18 @@ async function runDigestPipeline(overrides = {}) {
       is_automated: true,
       is_published: shouldPublish,
       editorial_meta: {
+        seo_title: result.draft.seo_title ? String(result.draft.seo_title).slice(0, 75) : '',
         headline_theme: result.draft.headline_theme || '',
         tldr: Array.isArray(result.draft.tldr) ? result.draft.tldr.slice(0, 3) : [],
+        faqs: Array.isArray(result.draft.faqs)
+          ? result.draft.faqs
+              .filter((f) => f && f.question && f.answer)
+              .slice(0, 4)
+              .map((f) => ({
+                question: String(f.question).slice(0, 200),
+                answer: String(f.answer).slice(0, 500)
+              }))
+          : [],
         model_used: result.modelUsed,
         word_count: result.wordCount,
         verified_sources_count: result.sources.length,

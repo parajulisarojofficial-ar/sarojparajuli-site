@@ -317,7 +317,11 @@ app.delete('/api/guestbook', adminLimiter, handleDeleteGuestbook);
 const typingAuthHandler = require('./api/typing-auth');
 const typingProgressHandler = require('./api/typing-progress');
 const blogPageHandler = require('./api/blog-page');
+const blogsArchiveHandler = require('./api/blogs-archive');
+const ogImageHandler = require('./api/og-image');
 const sitemapHandler = require('./api/sitemap');
+const newsSitemapHandler = require('./api/news-sitemap');
+const llmsHandler = require('./api/llms');
 const rssHandler = require('./api/rss');
 app.all('/api/typing-auth', (req, res) => typingAuthHandler(req, res));
 app.all('/api/typing-progress', (req, res) => typingProgressHandler(req, res));
@@ -347,7 +351,12 @@ app.get('/data/default_content.json', (req, res) => {
 
 app.get('/robots.txt', (req, res) => res.sendFile(path.join(__dirname, 'robots.txt')));
 app.get('/sitemap.xml', (req, res) => sitemapHandler(req, res));
+app.get('/news-sitemap.xml', (req, res) => newsSitemapHandler(req, res));
+app.get('/llms.txt', (req, res) => { req.query = { mode: 'index' }; return llmsHandler(req, res); });
+app.get('/llms-full.txt', (req, res) => { req.query = { mode: 'full' }; return llmsHandler(req, res); });
 app.get(['/rss.xml', '/feed.xml'], (req, res) => rssHandler(req, res));
+app.get('/og/:slug.png', (req, res) => { req.query = { ...(req.query || {}), slug: req.params.slug }; return ogImageHandler(req, res); });
+app.get('/api/og-image', (req, res) => ogImageHandler(req, res));
 
 app.get(['/admin', '/admin.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
@@ -361,6 +370,8 @@ app.get(['/typing-tutor', '/typing-tutor.html'], (req, res) => {
 });
 
 app.get('/home', (req, res) => res.redirect(301, '/'));
+
+app.get('/blogs/archive', (req, res) => blogsArchiveHandler(req, res));
 
 app.get('/blogs/:slug', (req, res) => {
   req.query = { ...(req.query || {}), slug: req.params.slug };
