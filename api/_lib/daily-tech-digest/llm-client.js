@@ -25,11 +25,18 @@ function getConfiguredProviders() {
   const providers = [];
 
   if (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()) {
-    providers.push({
-      name: 'gemini',
-      model: (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim(),
-      apiKey: process.env.GEMINI_API_KEY.trim()
-    });
+    const geminiKey = process.env.GEMINI_API_KEY.trim();
+    const preferredModel = (process.env.GEMINI_MODEL || '').trim();
+    const geminiModels = Array.from(
+      new Set([preferredModel, 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.7-flash'].filter(Boolean))
+    );
+    for (const model of geminiModels) {
+      providers.push({
+        name: 'gemini',
+        model,
+        apiKey: geminiKey
+      });
+    }
   }
 
   if (process.env.AI_GATEWAY_API_KEY && process.env.AI_GATEWAY_API_KEY.trim()) {
