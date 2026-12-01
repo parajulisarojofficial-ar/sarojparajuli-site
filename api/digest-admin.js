@@ -5,8 +5,8 @@ if (typeof WebSocket === 'undefined') {
 }
 const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
-const { pingIndexNow } = require('../scripts/daily-tech-digest/notify');
-const { runDigestPipeline } = require('../scripts/daily-tech-digest/index');
+const { pingIndexNow } = require('./_lib/daily-tech-digest/notify');
+const { runDigestPipeline } = require('./_lib/daily-tech-digest/index');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://qibqrnkvslgvgcowgabp.supabase.co';
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';

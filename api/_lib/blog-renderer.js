@@ -8,7 +8,7 @@
  */
 
 const SITE_ORIGIN = 'https://sarojparajuli.com.np';
-const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/assets/featured-dispatch.jpg`;
+const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/assets/passport_photo.jpg`;
 
 function escapeHtml(str) {
   return String(str || '')
