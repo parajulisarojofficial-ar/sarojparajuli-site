@@ -126,6 +126,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       bindGoalForms();
       bindPortfolioForms();
       bindGuestbookModeration();
+      bindDigestControls();
       bindSupabaseSyncControls();
     }
   }
@@ -174,6 +175,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderAdminGoals();
     renderAdminPortfolio();
     loadAdminGuestbook();
+    loadDigestPanel();
   }
 
   // --------------------------------------------------------------------------
@@ -235,9 +237,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const list = document.getElementById("adminStoriesList");
     if (!list) return;
     list.innerHTML = "";
-    const posts = adminData.posts || [];
+    const posts = (adminData.posts || []).filter(p => p && !p.is_automated && p.post_kind !== "daily_digest");
 
-    posts.forEach((post, index) => {
+    posts.forEach((post) => {
+      const realIndex = (adminData.posts || []).indexOf(post);
       const item = document.createElement("div");
       item.className = "p-4 rounded-xl bg-midnight-800 border border-slate-800 flex items-center justify-between gap-4";
       item.innerHTML = `
@@ -248,7 +251,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
           <h4 class="text-sm sm:text-base text-slate-100 font-semibold truncate">${escapeHTML(post.title)}</h4>
         </div>
-        <button type="button" data-del-story="${index}" class="btn-anim px-3 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/70 border border-red-500/30 text-red-300 text-xs font-medium shrink-0">Delete</button>
+        <button type="button" data-del-story="${realIndex}" class="btn-anim px-3 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/70 border border-red-500/30 text-red-300 text-xs font-medium shrink-0">Delete</button>
       `;
       list.appendChild(item);
     });
@@ -572,6 +575,175 @@ document.addEventListener("DOMContentLoaded", async () => {
     const refreshBtn = document.getElementById("refreshGuestbookBtn");
     if (refreshBtn) {
       refreshBtn.addEventListener("click", () => loadAdminGuestbook());
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // AUTONOMOUS DAILY AI & TECH DIGEST CONTROLS
+  // --------------------------------------------------------------------------
+  async function loadDigestPanel() {
+    const listEl = document.getElementById("adminDigestList");
+    const runsBody = document.getElementById("adminDigestRunsBody");
+    const countLabel = document.getElementById("digestCountLabel");
+    if (!listEl || !runsBody || !currentAdminKey) return;
+
+    try {
+      const res = await fetch(cfg.API_ENDPOINTS.digestAdmin || "/api/digest-admin", {
+        headers: { "x-admin-key": currentAdminKey }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        listEl.innerHTML = `<div class="p-4 rounded-xl bg-midnight-900 border border-slate-800 text-amber-300">${escapeHTML(data.error || "Unable to load digest status. Ensure SUPABASE_SERVICE_ROLE_KEY is set on server.")}</div>`;
+        runsBody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-500">Unavailable</td></tr>`;
+        return;
+      }
+
+      const s = data.settings || {};
+      const setChecked = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
+      setChecked("digestEnabledToggle", s.enabled !== false);
+      setChecked("digestAutoPublishToggle", Boolean(s.auto_publish));
+      setChecked("digestNotifySuccessToggle", s.notify_on_success !== false);
+      setChecked("digestNotifyFailureToggle", s.notify_on_failure !== false);
+      setVal("digestNotifyEmail", s.notify_email || "");
+      setVal("digestExcludedKeywords", Array.isArray(s.excluded_keywords) ? s.excluded_keywords.join(", ") : "");
+
+      const digests = Array.isArray(data.digests) ? data.digests : [];
+      if (countLabel) countLabel.textContent = `${digests.length} edition${digests.length === 1 ? "" : "s"}`;
+
+      if (digests.length === 0) {
+        listEl.innerHTML = `<div class="p-5 rounded-xl bg-midnight-900 border border-slate-800 text-center text-slate-400">No daily AI &amp; Tech briefings generated yet. Trigger a manual run or wait for tonight&rsquo;s 23:30 NPT schedule.</div>`;
+      } else {
+        listEl.innerHTML = "";
+        digests.forEach((d) => {
+          const row = document.createElement("div");
+          row.className = "p-4 rounded-xl bg-midnight-900 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+          const statusBadge = d.is_published
+            ? `<span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[10px] uppercase font-bold">Live</span>`
+            : `<span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono text-[10px] uppercase font-bold">Shadow Draft</span>`;
+
+          row.innerHTML = `
+            <div class="space-y-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                ${statusBadge}
+                <span class="font-mono text-[11px] text-sky-400">${escapeHTML(d.digest_date || "")}</span>
+                <span class="font-mono text-[11px] text-slate-500">${escapeHTML(d.read_time || "")}</span>
+              </div>
+              <div class="text-sm font-semibold text-slate-100 truncate">${escapeHTML(d.title)}</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${d.is_published ? `<a href="/blogs/${encodeURIComponent(d.slug)}" target="_blank" rel="noopener noreferrer" class="btn-anim px-3 py-1.5 rounded-lg bg-midnight-800 hover:bg-midnight-700 border border-slate-700 text-slate-200 text-xs font-medium">Open</a>` : ""}
+              <button type="button" data-toggle-digest="${escapeHTML(d.id)}" data-next-pub="${d.is_published ? "false" : "true"}" class="btn-anim px-3 py-1.5 rounded-lg ${d.is_published ? "bg-amber-950/60 hover:bg-amber-900/70 border border-amber-500/30 text-amber-300" : "bg-emerald-600 hover:bg-emerald-500 text-white"} text-xs font-semibold">
+                ${d.is_published ? "Unpublish" : "Publish Live"}
+              </button>
+              <button type="button" data-del-digest="${escapeHTML(d.id)}" class="btn-anim px-3 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/70 border border-red-500/30 text-red-300 text-xs font-medium">Delete</button>
+            </div>
+          `;
+          listEl.appendChild(row);
+        });
+
+        listEl.querySelectorAll("[data-toggle-digest]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const id = btn.getAttribute("data-toggle-digest");
+            const nextPub = btn.getAttribute("data-next-pub") === "true";
+            btn.disabled = true;
+            await postDigestAdmin({ action: "toggle_publish", id, is_published: nextPub });
+            await loadDigestPanel();
+          });
+        });
+
+        listEl.querySelectorAll("[data-del-digest]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            if (!confirm("Delete this daily briefing permanently?")) return;
+            const id = btn.getAttribute("data-del-digest");
+            btn.disabled = true;
+            await postDigestAdmin({ action: "delete_digest", id });
+            await loadDigestPanel();
+          });
+        });
+      }
+
+      const runs = Array.isArray(data.runs) ? data.runs : [];
+      if (runs.length === 0) {
+        runsBody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-500">No automation runs logged yet.</td></tr>`;
+      } else {
+        runsBody.innerHTML = runs.map((r) => {
+          const color = r.status === "published" ? "text-emerald-400" : (r.status === "draft_saved" ? "text-amber-400" : (r.status === "failed" ? "text-red-400" : "text-slate-400"));
+          const dur = r.duration_ms ? `${(r.duration_ms / 1000).toFixed(1)}s` : "-";
+          return `
+            <tr class="hover:bg-midnight-900/60">
+              <td class="p-3 font-mono text-slate-200 whitespace-nowrap">${escapeHTML(r.run_date)}</td>
+              <td class="p-3 font-mono font-semibold uppercase ${color}">${escapeHTML(r.status)}</td>
+              <td class="p-3 font-mono text-slate-400">${escapeHTML(r.trigger_source)}</td>
+              <td class="p-3 font-mono text-slate-300">${Number(r.items_ingested || 0)} &rarr; ${Number(r.items_after_dedup || 0)}</td>
+              <td class="p-3 font-mono text-slate-400">${escapeHTML(r.model_used || "-")}</td>
+              <td class="p-3 font-mono text-slate-400">${escapeHTML(dur)}</td>
+              <td class="p-3 text-slate-400 max-w-xs truncate" title="${escapeHTML(r.error_message || r.blog_slug || "")}">${escapeHTML(r.error_message || r.blog_slug || "OK")}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+    } catch (e) {
+      listEl.innerHTML = `<div class="p-4 rounded-xl bg-midnight-900 border border-slate-800 text-red-300">Error loading digest status.</div>`;
+    }
+  }
+
+  async function postDigestAdmin(payload) {
+    try {
+      const res = await fetch(cfg.API_ENDPOINTS.digestAdmin || "/api/digest-admin", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-key": currentAdminKey
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      showToast(res.ok ? (data.message || "Updated.") : (data.error || "Action failed."));
+      return { ok: res.ok, data };
+    } catch (e) {
+      showToast("Network error contacting digest control endpoint.");
+      return { ok: false };
+    }
+  }
+
+  function bindDigestControls() {
+    const refreshBtn = document.getElementById("refreshDigestPanelBtn");
+    const saveBtn = document.getElementById("saveDigestSettingsBtn");
+    const triggerBtn = document.getElementById("triggerDigestRunBtn");
+
+    if (refreshBtn) refreshBtn.addEventListener("click", loadDigestPanel);
+
+    if (saveBtn) {
+      saveBtn.addEventListener("click", async () => {
+        saveBtn.disabled = true;
+        const keywords = getVal("digestExcludedKeywords")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        await postDigestAdmin({
+          action: "update_settings",
+          enabled: Boolean(document.getElementById("digestEnabledToggle")?.checked),
+          auto_publish: Boolean(document.getElementById("digestAutoPublishToggle")?.checked),
+          notify_on_success: Boolean(document.getElementById("digestNotifySuccessToggle")?.checked),
+          notify_on_failure: Boolean(document.getElementById("digestNotifyFailureToggle")?.checked),
+          notify_email: getVal("digestNotifyEmail"),
+          excluded_keywords: keywords
+        });
+        saveBtn.disabled = false;
+        await loadDigestPanel();
+      });
+    }
+
+    if (triggerBtn) {
+      triggerBtn.addEventListener("click", async () => {
+        if (!confirm("Generate & run today's Daily Tech Top 10 now? (Takes ~30-60 seconds)")) return;
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = "Running (~45s)...";
+        await postDigestAdmin({ action: "trigger_workflow", mode: "default", force: false });
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = "Run Now";
+        await loadDigestPanel();
+      });
     }
   }
 

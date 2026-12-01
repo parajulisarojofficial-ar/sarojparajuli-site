@@ -7,6 +7,61 @@
   const cfg = window.SAROJ_CONFIG;
   let sbClient = null;
   let realtimeChannel = null;
+  const blogContentCache = new Map();
+
+  const BLOG_LIST_COLUMNS = [
+    "id",
+    "title",
+    "slug",
+    "category",
+    "cover_image",
+    "excerpt",
+    "blog_type",
+    "preferred_section",
+    "post_kind",
+    "read_time",
+    "tags",
+    "digest_date",
+    "is_automated",
+    "editorial_meta",
+    "created_at",
+    "updated_at"
+  ].join(", ");
+
+  function formatDisplayDate(rawDate) {
+    if (!rawDate) return "Recent";
+    // Handle YYYY-MM-DD digest_date cleanly without timezone off-by-one shift
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(rawDate))) {
+      const [y, m, d] = String(rawDate).split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+      return dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+    }
+    const parsed = new Date(rawDate);
+    if (Number.isNaN(parsed.getTime())) return String(rawDate);
+    return parsed.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  function safeCachePayload(payload) {
+    if (!payload) return;
+    try {
+      // Strip heavy article bodies before writing to localStorage (prevents 5MB QuotaExceededError at 365+ posts)
+      const lightPayload = {
+        ...payload,
+        posts: Array.isArray(payload.posts)
+          ? payload.posts.slice(0, 60).map((p) => {
+              const copy = { ...p };
+              delete copy.content;
+              delete copy.body;
+              copy._metadata_only = true;
+              return copy;
+            })
+          : []
+      };
+      localStorage.setItem(cfg.STORAGE_KEY_CONTENT, JSON.stringify(lightPayload));
+    } catch (e) {
+      // Ignore storage quota errors gracefully
+    }
+  }
 
   window.SarojSupabase = {
     client: null,
@@ -101,13 +156,14 @@
           console.warn("Error querying Supabase homepage_content:", e);
         }
 
-        // Check dedicated 'blogs' table
+        // Check dedicated 'blogs' table (metadata-only for fast load & safe localStorage sizing)
         try {
           const { data: blogsData, error: blogsErr } = await sbClient
             .from("blogs")
-            .select("*")
+            .select(BLOG_LIST_COLUMNS)
             .eq("is_published", true)
-            .order("created_at", { ascending: false });
+            .order("created_at", { ascending: false })
+            .limit(180);
 
           if (!blogsErr && blogsData && blogsData.length > 0) {
             const knownStaticSlugs = [
@@ -126,34 +182,47 @@
               // preferred_section: 1 = Tech Updates, 0 = Personal Blog
               const prefSec = typeof b.preferred_section === "number" ? b.preferred_section : (b.blog_type === "personal" || (b.category && b.category.toLowerCase() === "personal") ? 0 : 1);
               const isPersonal = prefSec === 0;
-              const hasStaticHtml = b.slug && knownStaticSlugs.includes(b.slug);
+              const postKind = b.post_kind || (b.is_automated ? "daily_digest" : "article");
+              const isDailyDigest = postKind === "daily_digest";
+              const hasStaticHtml = Boolean(b.slug && knownStaticSlugs.includes(b.slug));
+              const hasStandalonePage = Boolean(hasStaticHtml || (isDailyDigest && b.slug));
+              const displayDate = b.digest_date
+                ? formatDisplayDate(b.digest_date)
+                : formatDisplayDate(b.created_at);
+
               return {
                 id: b.id,
                 sn: String(blogsData.length - idx).padStart(2, "0"),
                 title: b.title,
                 slug: b.slug,
-                category: b.category || (isPersonal ? "Personal" : "Tech Updates"),
+                category: b.category || (isDailyDigest ? "Daily AI & Tech Top 10" : (isPersonal ? "Personal" : "Tech Updates")),
                 blog_type: isPersonal ? "personal" : "tech",
                 preferred_section: prefSec,
-                date: b.created_at ? new Date(b.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Nov 2026",
-                read_time: readTimeBySlug[b.slug] || "3 min read",
+                post_kind: postKind,
+                is_automated: Boolean(b.is_automated),
+                digest_date: b.digest_date || null,
+                tags: Array.isArray(b.tags) ? b.tags : [],
+                editorial_meta: b.editorial_meta || {},
+                created_at: b.created_at || null,
+                date: displayDate,
+                read_time: b.read_time || readTimeBySlug[b.slug] || (isDailyDigest ? "6 min read" : "4 min read"),
                 image: b.cover_image,
-                body: b.content,
-                content: b.content,
                 excerpt: b.excerpt,
-                summary: b.excerpt || (b.content ? (b.content.slice(0, 160) + "...") : ""),
-                url: hasStaticHtml ? `/blogs/${b.slug}` : "",
-                has_static_html: Boolean(hasStaticHtml)
+                summary: b.excerpt || "",
+                url: hasStandalonePage ? `/blogs/${b.slug}` : "",
+                has_static_html: hasStaticHtml,
+                has_standalone_page: hasStandalonePage,
+                _metadata_only: true
               };
             });
 
             if (!payload) payload = {};
-            // Preserve any extra posts from site_content that are not in blogs table
+            // Preserve any extra non-automated posts from site_content that are not in blogs table
             const blogsSlugs = new Set(mappedBlogs.map(p => p.slug).filter(Boolean));
             const existingExtraPosts = Array.isArray(payload.posts)
               ? payload.posts.filter(p => !p.slug || !blogsSlugs.has(p.slug))
               : [];
-            payload.posts = [...existingExtraPosts, ...mappedBlogs];
+            payload.posts = [...mappedBlogs, ...existingExtraPosts];
           }
         } catch (e) {}
 
@@ -168,7 +237,7 @@
               const existingSlugs = new Set(payload.posts.map(p => p.slug).filter(Boolean));
               const missingLocalPosts = localJson.posts.filter(p => p.slug && !existingSlugs.has(p.slug));
               if (missingLocalPosts.length > 0) {
-                payload.posts = [...missingLocalPosts, ...payload.posts];
+                payload.posts = [...payload.posts, ...missingLocalPosts];
               }
             }
           }
@@ -220,7 +289,7 @@
         }
 
         if (payload) {
-          localStorage.setItem(cfg.STORAGE_KEY_CONTENT, JSON.stringify(payload));
+          safeCachePayload(payload);
           return { source: "supabase", payload };
         }
       }
@@ -238,7 +307,7 @@
         const res = await fetch("/data/default_content.json");
         if (res.ok) {
           const defaultData = await res.json();
-          localStorage.setItem(cfg.STORAGE_KEY_CONTENT, JSON.stringify(defaultData));
+          safeCachePayload(defaultData);
           return { source: "local_file", payload: defaultData };
         }
       } catch (e) {}
@@ -247,13 +316,45 @@
     },
 
     /**
+     * Lazy-load full Markdown content & sources for a single blog by slug or UUID
+     */
+    fetchBlogBySlug: async function(slugOrId) {
+      if (!slugOrId) return null;
+      const cacheKey = String(slugOrId).toLowerCase();
+      if (blogContentCache.has(cacheKey)) {
+        return blogContentCache.get(cacheKey);
+      }
+      if (!sbClient) return null;
+
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(slugOrId));
+      try {
+        const query = sbClient
+          .from("blogs")
+          .select("id, title, slug, category, cover_image, excerpt, content, read_time, post_kind, tags, sources, digest_date, is_automated, editorial_meta, created_at, updated_at")
+          .eq("is_published", true);
+
+        const { data, error } = isUuid
+          ? await query.eq("id", slugOrId).maybeSingle()
+          : await query.eq("slug", slugOrId).maybeSingle();
+
+        if (!error && data) {
+          blogContentCache.set(cacheKey, data);
+          if (data.slug) blogContentCache.set(String(data.slug).toLowerCase(), data);
+          if (data.id) blogContentCache.set(String(data.id).toLowerCase(), data);
+          return data;
+        }
+      } catch (e) {
+        console.warn("Lazy blog fetch notice:", e);
+      }
+      return null;
+    },
+
+    /**
      * Save/Upsert site content to Supabase (Admin only via secure backend)
      */
     saveContent: async function(payload, adminKey) {
-      // 1. Always update local storage
-      try {
-        localStorage.setItem(cfg.STORAGE_KEY_CONTENT, JSON.stringify(payload));
-      } catch (e) {}
+      // 1. Always update lightweight local storage cache
+      safeCachePayload(payload);
 
       if (!adminKey) {
         return { success: false, message: "Saved locally only. Admin key required for Supabase sync." };

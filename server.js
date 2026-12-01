@@ -383,8 +383,15 @@ app.delete('/api/guestbook', adminLimiter, handleDeleteGuestbook);
 // 7. Super Typist Tutor Auth & Cloud Progress Endpoints (Shared Vercel Handlers)
 const typingAuthHandler = require('./api/typing-auth');
 const typingProgressHandler = require('./api/typing-progress');
+const blogPageHandler = require('./api/blog-page');
+const sitemapHandler = require('./api/sitemap');
+const rssHandler = require('./api/rss');
 app.all('/api/typing-auth', (req, res) => typingAuthHandler(req, res));
 app.all('/api/typing-progress', (req, res) => typingProgressHandler(req, res));
+app.all('/api/digest-admin', adminLimiter, (req, res) => {
+  const digestAdminHandler = require('./api/digest-admin');
+  return digestAdminHandler(req, res);
+});
 
 // ----------------------------------------------------------------------------
 // EXPLICIT ALLOWLISTED STATIC ASSETS & PAGE ROUTING (Never expose project root)
@@ -406,7 +413,8 @@ app.get('/data/default_content.json', (req, res) => {
 });
 
 app.get('/robots.txt', (req, res) => res.sendFile(path.join(__dirname, 'robots.txt')));
-app.get('/sitemap.xml', (req, res) => res.sendFile(path.join(__dirname, 'sitemap.xml')));
+app.get('/sitemap.xml', (req, res) => sitemapHandler(req, res));
+app.get(['/rss.xml', '/feed.xml'], (req, res) => rssHandler(req, res));
 
 app.get(['/admin', '/admin.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
@@ -422,14 +430,8 @@ app.get(['/typing-tutor', '/typing-tutor.html'], (req, res) => {
 app.get('/home', (req, res) => res.redirect(301, '/'));
 
 app.get('/blogs/:slug', (req, res) => {
-  const slug = String(req.params.slug || '').replace(/[^a-zA-Z0-9_-]/g, '');
-  const staticHtml = path.join(__dirname, 'blogs', `${slug}.html`);
-  if (slug && require('fs').existsSync(staticHtml)) {
-    res.setHeader('Cache-Control', 'no-cache');
-    return res.sendFile(staticHtml);
-  }
-  res.setHeader('Cache-Control', 'no-cache');
-  return res.sendFile(path.join(__dirname, 'index.html'));
+  req.query = { ...(req.query || {}), slug: req.params.slug };
+  return blogPageHandler(req, res);
 });
 
 app.get(['/', '/index.html', '/about', '/blogs', '/music', '/career', '/extras', '/extras/typing-tutor', '/contact'], (req, res) => {

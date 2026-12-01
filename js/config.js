@@ -27,6 +27,7 @@ window.SAROJ_CONFIG = {
     health: "/api/health",
     content: "/api/content",
     guestbook: "/api/guestbook",
-    contact: "/api/contact"
+    contact: "/api/contact",
+    digestAdmin: "/api/digest-admin"
   }
 };

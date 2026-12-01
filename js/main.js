@@ -646,14 +646,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // --------------------------------------------------------------------------
-  // 7. BLOGS SECTION (Dual Categories + Sanitized Markdown Reader Modal)
+  // 7. BLOGS SECTION (Dual Categories + Daily Top 10 Spotlight + Lazy Reader)
   // --------------------------------------------------------------------------
   const currentStoriesMap = {};
   let lastFocusedBeforeModal = null;
+  let allTechPostsCache = [];
+  let activeTechFilter = "all";
+  let activeTechQuery = "";
+  let techVisibleLimit = 10;
+  let techControlsBound = false;
 
   function getBlogShareUrl(post) {
     const base = window.location.origin;
-    if (post && post.has_static_html && post.url) {
+    if (post && (post.has_static_html || post.has_standalone_page) && post.url) {
       const cleanPath = post.url.replace(/^\/?/, "").replace(/\.html$/i, "");
       return `${base}/${cleanPath}`;
     }
@@ -670,7 +675,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  function openStoryModal(story, updateUrl = true) {
+  function renderMarkdownIntoElement(contentEl, rawContent) {
+    if (!contentEl) return;
+    if (window.marked && typeof window.marked.parse === "function") {
+      const parsedHtml = window.marked.parse(rawContent);
+      contentEl.innerHTML = sanitizeRenderedMarkdown(parsedHtml);
+      contentEl.querySelectorAll("a[href]").forEach(link => {
+        const safe = sanitizeUrl(link.getAttribute("href"));
+        link.setAttribute("href", safe);
+        if (safe.startsWith("http://") || safe.startsWith("https://")) {
+          link.setAttribute("target", "_blank");
+          link.setAttribute("rel", "noopener noreferrer");
+        }
+      });
+    } else {
+      contentEl.innerHTML = `<p class="whitespace-pre-wrap">${escapeHTML(rawContent)}</p>`;
+    }
+  }
+
+  async function openStoryModal(story, updateUrl = true) {
     const modal = document.getElementById("personalStoryModal");
     if (!modal || !story) return;
 
@@ -692,32 +715,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     const subTitleEl = document.getElementById("modalStoryAuthorSubtitle");
 
     const isPersonal = story.preferred_section === 0 || story.blog_type === "personal";
+    const isDailyDigest = story.post_kind === "daily_digest" || story.is_automated;
 
     if (titleEl) titleEl.textContent = storyTitle;
     if (dateEl) dateEl.textContent = story.date || "Recent";
     if (catEl) catEl.textContent = story.category || (isPersonal ? "Personal" : "Tech Updates");
-    if (readEl) readEl.textContent = story.read_time || "3 min read";
+    if (readEl) readEl.textContent = story.read_time || (isDailyDigest ? "6 min read" : "4 min read");
 
     if (subTitleEl) {
-      subTitleEl.textContent = isPersonal ? "Personal Essay · Saroj Parajuli" : "Technical Article · Saroj Parajuli";
-    }
-
-    const rawContent = story.content || story.body || story.summary || story.excerpt || "";
-    if (contentEl) {
-      if (window.marked && typeof window.marked.parse === "function") {
-        const parsedHtml = window.marked.parse(rawContent);
-        contentEl.innerHTML = sanitizeRenderedMarkdown(parsedHtml);
-        contentEl.querySelectorAll("a[href]").forEach(link => {
-          const safe = sanitizeUrl(link.getAttribute("href"));
-          link.setAttribute("href", safe);
-          if (safe.startsWith("http://") || safe.startsWith("https://")) {
-            link.setAttribute("target", "_blank");
-            link.setAttribute("rel", "noopener noreferrer");
-          }
-        });
-      } else {
-        contentEl.innerHTML = `<p class="whitespace-pre-wrap">${escapeHTML(rawContent)}</p>`;
-      }
+      subTitleEl.textContent = isPersonal
+        ? "Personal Essay · Saroj Parajuli"
+        : (isDailyDigest ? "Daily Tech & AI Briefing · Automated Intelligence Desk" : "Technical Article · Saroj Parajuli");
     }
 
     document.title = `${storyTitle} — Saroj Parajuli`;
@@ -733,6 +741,22 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const closeBtn = document.getElementById("closeStoryModalBtn");
     if (closeBtn) closeBtn.focus();
+
+    let rawContent = story.content || story.body || "";
+    if (!rawContent && (story.slug || story.id) && window.SarojSupabase && typeof window.SarojSupabase.fetchBlogBySlug === "function") {
+      if (contentEl) {
+        contentEl.innerHTML = `<div class="py-8 text-center text-xs font-mono text-slate-500 dark:text-slate-400">Loading full article...</div>`;
+      }
+      const fullRow = await window.SarojSupabase.fetchBlogBySlug(story.slug || story.id);
+      if (fullRow && fullRow.content) {
+        rawContent = fullRow.content;
+        story.content = fullRow.content;
+        story.body = fullRow.content;
+        if (fullRow.read_time && readEl) readEl.textContent = fullRow.read_time;
+      }
+    }
+
+    renderMarkdownIntoElement(contentEl, rawContent || story.summary || story.excerpt || "");
   }
 
   function closeStoryModal(updateUrl = true) {
@@ -768,26 +792,104 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  function getPostTimestamp(post) {
+    if (post.digest_date && /^\d{4}-\d{2}-\d{2}$/.test(String(post.digest_date))) {
+      const ts = Date.parse(post.digest_date + "T23:30:00+05:45");
+      if (!Number.isNaN(ts)) return ts;
+    }
+    if (post.created_at) {
+      const ts = Date.parse(post.created_at);
+      if (!Number.isNaN(ts)) return ts;
+    }
+    if (post.date) {
+      const ts = Date.parse(post.date);
+      if (!Number.isNaN(ts)) return ts;
+    }
+    return 0;
+  }
+
+  function renderLatestDailyDigestSpotlight(techPosts) {
+    const banner = document.getElementById("latestDailyDigestBanner");
+    if (!banner) return;
+
+    const latestDigest = techPosts.find(p => p.post_kind === "daily_digest" || p.is_automated);
+    if (!latestDigest) {
+      banner.classList.add("hidden");
+      banner.innerHTML = "";
+      return;
+    }
+
+    const shareUrl = getBlogShareUrl(latestDigest);
+    const postUrl = escapeHTML(sanitizeUrl(latestDigest.url || `/blogs/${latestDigest.slug}`).replace(/\.html$/i, ""));
+    const meta = latestDigest.editorial_meta || {};
+    const tldr = Array.isArray(meta.tldr) ? meta.tldr.slice(0, 3) : [];
+    const sourceCount = Number(meta.verified_sources_count || meta.source_count || 0);
+
+    const tldrHtml = tldr.length > 0
+      ? `<ul class="space-y-1.5 pt-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+          ${tldr.map(b => `<li class="flex items-start gap-2"><span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0"></span><span>${escapeHTML(b)}</span></li>`).join("")}
+        </ul>`
+      : `<p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed pt-1">${escapeHTML(latestDigest.summary || latestDigest.excerpt || "")}</p>`;
+
+    banner.innerHTML = `
+      <div class="relative overflow-hidden p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-sky-500/10 via-white to-cyan-500/5 dark:from-sky-500/15 dark:via-midnight-800 dark:to-cyan-500/10 border border-sky-500/30 shadow-lg space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-600 text-white font-bold uppercase tracking-wider">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
+              Latest Daily AI &amp; Tech Top 10
+            </span>
+            <span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-midnight-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold">${escapeHTML(latestDigest.date || "Today")}</span>
+            ${sourceCount > 0 ? `<span class="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold">${sourceCount} Verified Sources</span>` : ""}
+          </div>
+          <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400">${escapeHTML(latestDigest.read_time || "6 min read")}</span>
+        </div>
+
+        <div class="space-y-1.5">
+          <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
+            <a href="${postUrl}" class="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">${escapeHTML(latestDigest.title)}</a>
+          </h3>
+          ${tldrHtml}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 pt-1">
+          <a href="${postUrl}" class="btn-anim btn-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs">
+            <span>Read Full Top 10 Briefing</span>
+            <svg class="w-4 h-4 btn-icon-right" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+          </a>
+          <button type="button" data-share-blog data-blog-title="${escapeHTML(latestDigest.title)}" data-blog-url="${escapeHTML(shareUrl)}" class="share-blog-btn btn-anim btn-secondary inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/90 hover:bg-slate-100 dark:bg-midnight-900 dark:hover:bg-midnight-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs">
+            <svg class="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+            <span>Share Briefing</span>
+          </button>
+        </div>
+      </div>
+    `;
+    banner.classList.remove("hidden");
+  }
+
   function buildBlogCard(post, index, totalCount, isPersonalPane) {
     const sn = String(totalCount - index).padStart(2, "0");
-    const defaultCategory = isPersonalPane ? "Personal" : "Tech Updates";
+    const isDailyDigest = post.post_kind === "daily_digest" || post.is_automated;
+    const defaultCategory = isPersonalPane ? "Personal" : (isDailyDigest ? "Daily AI & Tech Top 10" : "Tech Updates");
     const defaultTitle = isPersonalPane ? "Untitled Essay" : "Untitled Article";
     const title = post.title || defaultTitle;
     const excerpt = post.summary || post.excerpt || (post.content ? (post.content.slice(0, 160) + "...") : (post.body || ""));
     const category = post.category || defaultCategory;
-    const date = post.date || "Nov 2026";
-    const readTime = post.read_time || (isPersonalPane ? "3 min read" : "4 min read");
+    const date = post.date || "Recent";
+    const readTime = post.read_time || (isPersonalPane ? "3 min read" : (isDailyDigest ? "6 min read" : "4 min read"));
     const storyId = post.id || `${isPersonalPane ? "story" : "tech"}-${index}`;
     currentStoriesMap[storyId] = post;
 
     const shareUrl = getBlogShareUrl(post);
-    const isStatic = Boolean(post.has_static_html && post.url);
+    const hasDirectPage = Boolean((post.has_static_html || post.has_standalone_page) && post.url);
 
     const card = document.createElement("article");
     card.className = "p-5 sm:p-6 rounded-2xl glass-card interactive-card stagger-item group flex flex-col md:flex-row items-start md:items-center gap-5";
     card.style.setProperty("--stagger-delay", `${Math.min(index, 8) * 35}ms`);
 
-    const primaryLabel = isPersonalPane ? "Read Story" : (isStatic ? "Read Full Article" : "Read Article");
+    const primaryLabel = isPersonalPane
+      ? "Read Story"
+      : (isDailyDigest ? "Read Top 10" : (hasDirectPage ? "Read Full Article" : "Read Article"));
     const primaryIcon = isPersonalPane
       ? `<svg class="w-4 h-4 btn-icon-scale" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>`
       : `<svg class="w-4 h-4 btn-icon-right" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>`;
@@ -795,7 +897,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let titleHtml = "";
     let primaryActionHtml = "";
 
-    if (isStatic) {
+    if (hasDirectPage) {
       const safePostUrl = escapeHTML(sanitizeUrl(post.url).replace(/\.html$/i, ""));
       titleHtml = `
         <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 group-hover:text-sky-700 dark:group-hover:text-sky-400 transition-colors leading-snug">
@@ -830,7 +932,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       `;
     }
 
-    const dateLabel = isPersonalPane ? "Written" : "Posted";
+    const dateLabel = isPersonalPane ? "Written" : (isDailyDigest ? "Briefing" : "Posted");
+    const autoBadgeHtml = isDailyDigest
+      ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 uppercase font-mono font-semibold text-[10px] tracking-wider">Daily Top 10</span>`
+      : "";
 
     card.innerHTML = `
       <div class="flex-shrink-0 flex items-center gap-3">
@@ -845,6 +950,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       <div class="flex-grow space-y-2 min-w-0">
         <div class="flex flex-wrap items-center gap-2 text-xs">
+          ${autoBadgeHtml}
           <span class="badge-sky px-2.5 py-0.5 rounded-md uppercase font-mono font-semibold text-[10px] tracking-wider">${escapeHTML(category)}</span>
           <span class="sm:hidden text-slate-600 dark:text-slate-400 font-mono text-[11px]">${escapeHTML(date)}</span>
           <span class="text-slate-400 dark:text-slate-600 font-mono text-[11px]">&middot;</span>
@@ -877,10 +983,127 @@ document.addEventListener("DOMContentLoaded", async () => {
     return card;
   }
 
-  function renderBlogs(posts) {
+  function renderFilteredTechPosts() {
     const techContainer = document.getElementById("techBlogsContainer");
-    const personalContainer = document.getElementById("personalBlogsContainer");
     const techEmpty = document.getElementById("techBlogsEmptyState");
+    const emptyTitle = document.getElementById("techEmptyTitle");
+    const emptySub = document.getElementById("techEmptySubtitle");
+    const loadMoreWrap = document.getElementById("techBlogsLoadMoreWrap");
+    const loadMoreBtn = document.getElementById("techBlogsLoadMoreBtn");
+    const showingStatus = document.getElementById("techBlogsShowingStatus");
+    if (!techContainer) return;
+
+    const queryLower = activeTechQuery.trim().toLowerCase();
+    const filtered = allTechPostsCache.filter(post => {
+      const isDigest = post.post_kind === "daily_digest" || post.is_automated;
+      if (activeTechFilter === "daily_digest" && !isDigest) return false;
+      if (activeTechFilter === "article" && isDigest) return false;
+      if (!queryLower) return true;
+      const haystack = [
+        post.title || "",
+        post.summary || "",
+        post.excerpt || "",
+        post.category || "",
+        post.date || "",
+        post.digest_date || "",
+        Array.isArray(post.tags) ? post.tags.join(" ") : ""
+      ].join(" ").toLowerCase();
+      return haystack.includes(queryLower);
+    });
+
+    techContainer.innerHTML = "";
+    if (filtered.length === 0) {
+      if (techEmpty) techEmpty.classList.remove("hidden");
+      if (loadMoreWrap) loadMoreWrap.classList.add("hidden");
+      if (emptyTitle) {
+        emptyTitle.textContent = queryLower
+          ? "No matching tech publications found"
+          : (activeTechFilter === "daily_digest" ? "First Daily AI & Tech Top 10 coming tonight" : "No technical articles published yet");
+      }
+      if (emptySub) {
+        emptySub.textContent = queryLower
+          ? "Try clearing your search filter or switching between Deep Dives and Daily Briefings."
+          : "Automated nightly AI, tech, and innovation roundups publish every evening at 11:30 PM NPT.";
+      }
+      return;
+    }
+
+    if (techEmpty) techEmpty.classList.add("hidden");
+    const visibleSlice = filtered.slice(0, techVisibleLimit);
+    visibleSlice.forEach((post, index) => {
+      techContainer.appendChild(buildBlogCard(post, index, filtered.length, false));
+    });
+
+    techContainer.querySelectorAll(".read-tech-btn, .read-tech-title").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const sId = btn.getAttribute("data-story-id");
+        if (sId && currentStoriesMap[sId]) {
+          openStoryModal(currentStoriesMap[sId]);
+        }
+      });
+    });
+
+    if (loadMoreWrap) {
+      if (filtered.length > visibleSlice.length) {
+        loadMoreWrap.classList.remove("hidden");
+        if (showingStatus) showingStatus.textContent = `Showing ${visibleSlice.length} of ${filtered.length} publications`;
+        if (loadMoreBtn) loadMoreBtn.textContent = `Load More (${filtered.length - visibleSlice.length} older)`;
+      } else {
+        loadMoreWrap.classList.add("hidden");
+      }
+    }
+  }
+
+  function bindTechBlogControls() {
+    if (techControlsBound) return;
+    techControlsBound = true;
+
+    const filterBtns = document.querySelectorAll("[data-tech-filter]");
+    filterBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeTechFilter = btn.getAttribute("data-tech-filter") || "all";
+        techVisibleLimit = 10;
+        filterBtns.forEach(b => {
+          const isActive = b === btn;
+          b.setAttribute("aria-pressed", String(isActive));
+          if (isActive) {
+            b.className = "tech-filter-pill btn-anim px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white flex items-center gap-1.5";
+            const badge = b.querySelector("span:last-child");
+            if (badge) badge.className = "px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-mono";
+          } else {
+            b.className = "tech-filter-pill btn-anim px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-midnight-700 flex items-center gap-1.5";
+            const badge = b.querySelector("span:last-child");
+            if (badge) badge.className = "px-1.5 py-0.5 rounded bg-slate-200 dark:bg-midnight-900 text-[10px] font-mono";
+          }
+        });
+        renderFilteredTechPosts();
+      });
+    });
+
+    const searchInput = document.getElementById("techBlogsSearchInput");
+    if (searchInput) {
+      let debounceTimer = null;
+      searchInput.addEventListener("input", () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+          activeTechQuery = searchInput.value || "";
+          techVisibleLimit = 10;
+          renderFilteredTechPosts();
+        }, 140);
+      });
+    }
+
+    const loadMoreBtn = document.getElementById("techBlogsLoadMoreBtn");
+    if (loadMoreBtn) {
+      loadMoreBtn.addEventListener("click", () => {
+        techVisibleLimit += 10;
+        renderFilteredTechPosts();
+      });
+    }
+  }
+
+  function renderBlogs(posts) {
+    const personalContainer = document.getElementById("personalBlogsContainer");
     const personalEmpty = document.getElementById("personalBlogsEmptyState");
     const techBadge = document.getElementById("techBlogsBadge");
     const personalBadge = document.getElementById("personalBlogsBadge");
@@ -907,38 +1130,28 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     });
 
-    const sortByDateDesc = (a, b) => {
-      const ta = a.date ? Date.parse(a.date) : NaN;
-      const tb = b.date ? Date.parse(b.date) : NaN;
-      if (!isNaN(ta) && !isNaN(tb) && ta !== tb) return tb - ta;
-      return 0;
-    };
+    const sortByDateDesc = (a, b) => getPostTimestamp(b) - getPostTimestamp(a);
     techPosts.sort(sortByDateDesc);
     personalPosts.sort(sortByDateDesc);
+
+    allTechPostsCache = techPosts;
+
+    const digestCount = techPosts.filter(p => p.post_kind === "daily_digest" || p.is_automated).length;
+    const articleCount = techPosts.length - digestCount;
 
     if (techBadge) techBadge.textContent = String(techPosts.length);
     if (personalBadge) personalBadge.textContent = String(personalPosts.length);
 
-    if (techContainer) {
-      techContainer.innerHTML = "";
-      if (techPosts.length === 0) {
-        if (techEmpty) techEmpty.classList.remove("hidden");
-      } else {
-        if (techEmpty) techEmpty.classList.add("hidden");
-        techPosts.forEach((post, index) => {
-          techContainer.appendChild(buildBlogCard(post, index, techPosts.length, false));
-        });
+    const countAll = document.getElementById("techCountAll");
+    const countArticles = document.getElementById("techCountArticles");
+    const countDigests = document.getElementById("techCountDigests");
+    if (countAll) countAll.textContent = String(techPosts.length);
+    if (countArticles) countArticles.textContent = String(articleCount);
+    if (countDigests) countDigests.textContent = String(digestCount);
 
-        techContainer.querySelectorAll(".read-tech-btn, .read-tech-title").forEach(btn => {
-          btn.addEventListener("click", () => {
-            const sId = btn.getAttribute("data-story-id");
-            if (sId && currentStoriesMap[sId]) {
-              openStoryModal(currentStoriesMap[sId]);
-            }
-          });
-        });
-      }
-    }
+    bindTechBlogControls();
+    renderLatestDailyDigestSpotlight(techPosts);
+    renderFilteredTechPosts();
 
     if (personalContainer) {
       personalContainer.innerHTML = "";

@@ -10,3 +10,4 @@ yarn-error.log*
 .vercel
 supabase/.temp/
 .env*.local
+scripts/daily-tech-digest/.preview/

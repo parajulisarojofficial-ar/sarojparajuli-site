@@ -171,25 +171,38 @@ module.exports = async (req, res) => {
     }
 
     try {
+      // Keep site_content.payload.posts compact by excluding automated daily digests
+      // (automated digests live exclusively in public.blogs so site_content never hits the 2MB cap)
+      const sanitizedPayload = { ...payload };
+      if (Array.isArray(payload.posts)) {
+        sanitizedPayload.posts = payload.posts.filter(
+          (p) => p && typeof p === 'object' && !p.is_automated && p.post_kind !== 'daily_digest'
+        );
+      }
+
       const { error } = await supabase.from('site_content').upsert({
         id: 'main',
-        payload: payload,
+        payload: sanitizedPayload,
         updated_at: new Date().toISOString()
       });
 
       if (error) throw error;
 
-      // Sync dedicated 'blogs' table if posts array is provided
-      if (Array.isArray(payload.posts)) {
-        for (const post of payload.posts) {
+      // Sync dedicated 'blogs' table for non-automated manual posts
+      if (Array.isArray(sanitizedPayload.posts)) {
+        for (const post of sanitizedPayload.posts) {
           if (!post || typeof post !== 'object' || (!post.slug && !post.title)) continue;
+          const rawContent = String(post.body || post.content || post.excerpt || post.summary || '');
+          // Skip metadata-only stubs that don't carry full body content (prevent clobbering DB content)
+          if (!rawContent || (post._metadata_only && !post.body && !post.content)) continue;
           const blogRecord = {
             title: String(post.title || '').slice(0, 300),
             slug: post.slug ? String(post.slug).slice(0, 200) : null,
             category: String(post.category || 'Tech Updates').slice(0, 100),
             cover_image: post.image ? String(post.image).slice(0, 500) : null,
             excerpt: String(post.excerpt || post.summary || '').slice(0, 1000),
-            content: String(post.body || post.content || post.excerpt || post.summary || ''),
+            content: rawContent,
+            read_time: post.read_time ? String(post.read_time).slice(0, 40) : null,
             blog_type: post.blog_type === 'personal' || post.preferred_section === 0 ? 'personal' : 'tech',
             preferred_section: typeof post.preferred_section === 'number' ? post.preferred_section : (post.blog_type === 'personal' ? 0 : 1),
             is_published: post.is_published !== false,

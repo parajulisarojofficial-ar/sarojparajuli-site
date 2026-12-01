@@ -1,7 +1,24 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
   "cleanUrls": true,
   "trailingSlash": false,
+  "functions": {
+    "api/schedules/daily-tech-digest.mjs": {
+      "maxDuration": 300,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "api/digest-admin.js": {
+      "maxDuration": 300
+    }
+  },
+  "schedules": {
+    "daily-tech-digest": {
+      "schedule": "30 23 * * *",
+      "timezone": "Asia/Kathmandu",
+      "function": "api/schedules/daily-tech-digest"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
@@ -137,7 +154,19 @@
     },
     {
       "source": "/blogs/:slug",
-      "destination": "/"
+      "destination": "/api/blog-page?slug=:slug"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/rss.xml",
+      "destination": "/api/rss"
+    },
+    {
+      "source": "/feed.xml",
+      "destination": "/api/rss"
     },
     {
       "source": "/music",

@@ -4,7 +4,11 @@
   "description": "Personal Website, Living Journal, Statistical Portfolio & Supabase CMS for sarojparajuli.com.np",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "digest:ingest": "node scripts/daily-tech-digest/index.js --ingest-only",
+    "digest:dry-run": "node scripts/daily-tech-digest/index.js --dry-run",
+    "digest:draft": "node scripts/daily-tech-digest/index.js --draft",
+    "digest:publish": "node scripts/daily-tech-digest/index.js --publish"
   },
   "keywords": [
     "saroj-parajuli",
@@ -19,6 +23,7 @@
   "license": "MIT",
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
+    "@vercel/schedules": "^0.0.3",
     "compression": "^1.7.4",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
