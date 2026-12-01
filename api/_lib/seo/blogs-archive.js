@@ -4,7 +4,7 @@ if (typeof WebSocket === 'undefined') {
   } catch (e) {}
 }
 const { createClient } = require('@supabase/supabase-js');
-const { SITE_ORIGIN, escapeHtml, formatHumanDate } = require('./_lib/blog-renderer');
+const { SITE_ORIGIN, escapeHtml, formatHumanDate } = require('../blog-renderer');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://qibqrnkvslgvgcowgabp.supabase.co';
 const SUPABASE_KEY =

@@ -183,7 +183,7 @@
     },
     {
       "source": "/blogs/archive",
-      "destination": "/api/blogs-archive"
+      "destination": "/api/seo?route=blogs-archive"
     },
     {
       "source": "/blogs/:slug",
@@ -195,27 +195,27 @@
     },
     {
       "source": "/sitemap.xml",
-      "destination": "/api/sitemap"
+      "destination": "/api/seo?route=sitemap"
     },
     {
       "source": "/news-sitemap.xml",
-      "destination": "/api/news-sitemap"
+      "destination": "/api/seo?route=news-sitemap"
     },
     {
       "source": "/llms.txt",
-      "destination": "/api/llms?mode=index"
+      "destination": "/api/seo?route=llms&mode=index"
     },
     {
       "source": "/llms-full.txt",
-      "destination": "/api/llms?mode=full"
+      "destination": "/api/seo?route=llms&mode=full"
     },
     {
       "source": "/rss.xml",
-      "destination": "/api/rss"
+      "destination": "/api/seo?route=rss"
     },
     {
       "source": "/feed.xml",
-      "destination": "/api/rss"
+      "destination": "/api/seo?route=rss"
     },
     {
       "source": "/music",

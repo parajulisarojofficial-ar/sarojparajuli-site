@@ -317,12 +317,12 @@ app.delete('/api/guestbook', adminLimiter, handleDeleteGuestbook);
 const typingAuthHandler = require('./api/typing-auth');
 const typingProgressHandler = require('./api/typing-progress');
 const blogPageHandler = require('./api/blog-page');
-const blogsArchiveHandler = require('./api/blogs-archive');
+const blogsArchiveHandler = require('./api/_lib/seo/blogs-archive');
 const ogImageHandler = require('./api/og-image');
-const sitemapHandler = require('./api/sitemap');
-const newsSitemapHandler = require('./api/news-sitemap');
-const llmsHandler = require('./api/llms');
-const rssHandler = require('./api/rss');
+const sitemapHandler = require('./api/_lib/seo/sitemap');
+const newsSitemapHandler = require('./api/_lib/seo/news-sitemap');
+const llmsHandler = require('./api/_lib/seo/llms');
+const rssHandler = require('./api/_lib/seo/rss');
 app.all('/api/typing-auth', (req, res) => typingAuthHandler(req, res));
 app.all('/api/typing-progress', (req, res) => typingProgressHandler(req, res));
 app.all('/api/digest-admin', adminLimiter, (req, res) => {
