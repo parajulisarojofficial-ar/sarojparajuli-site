@@ -5,7 +5,8 @@ if (typeof WebSocket === 'undefined') {
 }
 const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
-const { pingIndexNow } = require('./_lib/daily-tech-digest/notify');
+const { pingIndexNow, sendAlertEmail } = require('./_lib/daily-tech-digest/notify');
+const { escapeHtml } = require('./_lib/blog-renderer');
 const { runDigestPipeline } = require('./_lib/daily-tech-digest/index');
 const { verifyMutationOrigin, checkRateLimit } = require('./_lib/typing-security');
 
@@ -245,6 +246,60 @@ module.exports = async (req, res) => {
           result,
           message: msg
         });
+      }
+
+      if (action === 'send_notification') {
+        const { data: settingsRow } = await supabase
+          .from('digest_settings')
+          .select('notify_email')
+          .eq('id', 'main')
+          .maybeSingle();
+
+        const toEmail = settingsRow && settingsRow.notify_email ? String(settingsRow.notify_email).trim() : '';
+        if (!toEmail) {
+          return res.status(400).json({ error: 'No notify_email configured in digest_settings.' });
+        }
+
+        const subject = String(body.subject || 'Site Update Notification — sarojparajuli.com.np')
+          .replace(/[\r\n]+/g, ' ')
+          .trim()
+          .slice(0, 160);
+        const intro = String(body.intro || '').trim().slice(0, 1200);
+        const items = Array.isArray(body.items)
+          ? body.items.map((x) => String(x || '').trim().slice(0, 400)).filter(Boolean).slice(0, 12)
+          : [];
+        const nextSteps = Array.isArray(body.next_steps)
+          ? body.next_steps.map((x) => String(x || '').trim().slice(0, 400)).filter(Boolean).slice(0, 8)
+          : [];
+
+        const itemsHtml = items.length > 0
+          ? `<ul style="padding-left:18px;margin:0 0 18px;color:#334155;font-size:13.5px;line-height:1.65;">${items.map((b) => `<li style="margin-bottom:6px;">${escapeHtml(b)}</li>`).join('')}</ul>`
+          : '';
+        const nextHtml = nextSteps.length > 0
+          ? `<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;padding:14px 16px;margin:16px 0;"><div style="font-size:12px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Next Steps</div><ol style="padding-left:18px;margin:0;color:#0c4a6e;font-size:13px;line-height:1.65;">${nextSteps.map((s) => `<li style="margin-bottom:5px;">${escapeHtml(s)}</li>`).join('')}</ol></div>`
+          : '';
+
+        const html = `
+        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:640px;margin:0 auto;padding:24px;background:#f8fafc;color:#0f172a;">
+          <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:26px;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#0284c7;margin-bottom:8px;">
+              Saroj Parajuli &middot; Site Notification
+            </div>
+            <h2 style="margin:0 0 12px;font-size:20px;color:#0f172a;">${escapeHtml(subject)}</h2>
+            ${intro ? `<p style="margin:0 0 16px;font-size:14px;color:#334155;line-height:1.6;">${escapeHtml(intro)}</p>` : ''}
+            ${itemsHtml}
+            ${nextHtml}
+            <div style="margin-top:18px;">
+              <a href="https://sarojparajuli.com.np/blogs/daily-ai-tech-top-10-2026-12-01" style="display:inline-block;padding:10px 16px;background:#0284c7;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:600;font-size:13px;margin-right:8px;margin-bottom:8px;">View Day-1 Post</a>
+              <a href="https://sarojparajuli.com.np/blogs/archive" style="display:inline-block;padding:10px 16px;background:#0f172a;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:600;font-size:13px;margin-right:8px;margin-bottom:8px;">Open SSR Archive</a>
+              <a href="https://sarojparajuli.com.np/og/daily-ai-tech-top-10-2026-12-01.png" style="display:inline-block;padding:10px 16px;background:#0f766e;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:600;font-size:13px;margin-bottom:8px;">Preview OG Card</a>
+            </div>
+          </div>
+        </div>`;
+
+        const text = [subject, '', intro, ...items.map((x) => `- ${x}`), '', ...nextSteps.map((x, i) => `${i + 1}. ${x}`)].join('\n');
+        const mailRes = await sendAlertEmail({ toEmail, subject, html, text });
+        return res.status(200).json({ success: true, to: toEmail, result: mailRes });
       }
 
       return res.status(400).json({ error: 'Unknown action.' });
