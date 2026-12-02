@@ -127,7 +127,7 @@ module.exports = async (req, res) => {
       const imgXml = (u.images || [])
         .map(
           (img) =>
-            `    <image:image>\n      <image:loc>${escapeXml(img.loc)}</image:loc>\n      <image:title>${escapeXml(img.title)}</image:title>\n    </image:image>`
+            `    <image:image>\n      <image:loc>${escapeXml(img.loc)}</image:loc>\n    </image:image>`
         )
         .join('\n');
       return [
@@ -147,6 +147,8 @@ module.exports = async (req, res) => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n\n${urlNodes}\n\n</urlset>\n`;
 
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400');
+  if (req.method === 'HEAD') return res.status(200).end();
   return res.status(200).send(xml);
 };

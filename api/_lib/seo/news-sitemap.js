@@ -53,10 +53,10 @@ module.exports = async (req, res) => {
     .filter((row) => row && row.slug && row.title)
     .map((row) => {
       const loc = `${SITE_ORIGIN}/blogs/${encodeURIComponent(row.slug)}`;
-      const pubDate = row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString();
-      const keywords = Array.isArray(row.tags) && row.tags.length > 0
-        ? row.tags.slice(0, 8).join(', ')
-        : (row.category || 'AI, Technology, Innovation');
+      const dt = row.created_at ? new Date(row.created_at) : new Date();
+      const pubDate = (Number.isNaN(dt.getTime()) ? new Date() : dt)
+        .toISOString()
+        .replace(/\.\d{3}Z$/, 'Z');
 
       return [
         '  <url>',
@@ -68,7 +68,6 @@ module.exports = async (req, res) => {
         '      </news:publication>',
         `      <news:publication_date>${escapeXml(pubDate)}</news:publication_date>`,
         `      <news:title>${escapeXml(row.title)}</news:title>`,
-        `      <news:keywords>${escapeXml(keywords)}</news:keywords>`,
         '    </news:news>',
         '  </url>'
       ].join('\n');
@@ -80,5 +79,6 @@ module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600');
+  if (req.method === 'HEAD') return res.status(200).end();
   return res.status(200).send(xml);
 };
