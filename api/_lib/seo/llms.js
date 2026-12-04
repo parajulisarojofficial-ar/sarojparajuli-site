@@ -29,7 +29,7 @@ module.exports = async (req, res) => {
         .select('title, slug, category, excerpt, post_kind, digest_date, tags, editorial_meta, created_at')
         .eq('is_published', true)
         .order('created_at', { ascending: false })
-        .limit(isFull ? 60 : 30);
+        .limit(isFull ? 100 : 40);
 
       if (!error && Array.isArray(data)) {
         blogs = data;
@@ -69,14 +69,23 @@ module.exports = async (req, res) => {
 
   const extraArticles = articles.filter((a) => a.slug && !seenFlagship.has(a.slug));
   if (extraArticles.length > 0) {
-    lines.push('## Additional Articles & Essays');
+    lines.push('## Recent Articles, Research & On-Demand Briefings');
     for (const a of extraArticles) {
-      lines.push(`- [${a.title}](${SITE_ORIGIN}/blogs/${encodeURIComponent(a.slug)}): ${(a.excerpt || '').replace(/\s+/g, ' ').trim()}`);
+      const url = `${SITE_ORIGIN}/blogs/${encodeURIComponent(a.slug)}`;
+      const dateTag = a.digest_date || (a.created_at ? String(a.created_at).slice(0, 10) : '');
+      const summary = (a.excerpt || '').replace(/\s+/g, ' ').trim();
+      const dateSuffix = dateTag ? ` (${dateTag})` : '';
+      lines.push(`- [${a.title}](${url})${dateSuffix}: ${summary}`);
+      if (isFull && a.editorial_meta && Array.isArray(a.editorial_meta.tldr)) {
+        for (const bullet of a.editorial_meta.tldr.slice(0, 3)) {
+          lines.push(`  - ${String(bullet).replace(/\s+/g, ' ').trim()}`);
+        }
+      }
     }
     lines.push('');
   }
 
-  lines.push('## Daily AI, Tech & Innovation Top 10 Briefings (Published Daily at 23:30 NPT)');
+  lines.push('## Daily AI, Tech & Innovation Top 10 Briefings');
   lines.push('Each daily edition aggregates primary AI lab releases (OpenAI, Google DeepMind, Hugging Face, NVIDIA, GitHub, Cloudflare), Hacker News engineering velocity, and tech/science journals, cross-verified with primary source citations.');
   lines.push('');
 

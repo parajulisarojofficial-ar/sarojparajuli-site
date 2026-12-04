@@ -110,10 +110,14 @@ module.exports = async (req, res) => {
     } catch (e) {}
   }
 
-  const allPosts = Array.from(bySlug.values());
+  const allPosts = Array.from(bySlug.values()).sort((a, b) => {
+    const da = new Date(a.created_at || a.digest_date || a.date_raw || 0).getTime() || 0;
+    const db = new Date(b.created_at || b.digest_date || b.date_raw || 0).getTime() || 0;
+    return db - da;
+  });
   const digests = allPosts.filter((p) => p.post_kind === 'daily_digest');
   const techArticles = allPosts.filter((p) => p.post_kind !== 'daily_digest' && p.preferred_section !== 0);
-  const personalEssays = allPosts.filter((p) => p.preferred_section === 0);
+  const personalEssays = allPosts.filter((p) => p.post_kind !== 'daily_digest' && p.preferred_section === 0);
 
   const canonicalUrl = `${SITE_ORIGIN}/blogs/archive`;
   const jsonLd = {

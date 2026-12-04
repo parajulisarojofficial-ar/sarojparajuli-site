@@ -20,10 +20,11 @@ module.exports = async (req, res) => {
   if (supabase) {
     try {
       // Google News Sitemap focuses on articles published in the last 48-72 hours
+      // Includes ALL published post kinds (on-demand 'article' and 'daily_digest')
       const cutoffIso = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
       const { data, error } = await supabase
         .from('blogs')
-        .select('title, slug, tags, category, created_at, updated_at')
+        .select('title, slug, post_kind, created_at, updated_at')
         .eq('is_published', true)
         .gte('created_at', cutoffIso)
         .order('created_at', { ascending: false })
@@ -32,12 +33,11 @@ module.exports = async (req, res) => {
       if (!error && Array.isArray(data) && data.length > 0) {
         items = data;
       } else {
-        // Always include the latest 5 daily briefings so the news sitemap is never empty
+        // Fallback: include the latest 5 published posts (articles + daily briefings) so the news sitemap is never empty
         const fallback = await supabase
           .from('blogs')
-          .select('title, slug, tags, category, created_at, updated_at')
+          .select('title, slug, post_kind, created_at, updated_at')
           .eq('is_published', true)
-          .eq('post_kind', 'daily_digest')
           .order('created_at', { ascending: false })
           .limit(5);
         if (!fallback.error && Array.isArray(fallback.data)) {
