@@ -4,22 +4,11 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "functions": {
-    "api/schedules/daily-tech-digest.mjs": {
-      "maxDuration": 300,
-      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
-    },
     "api/digest-admin.js": {
       "maxDuration": 300
     },
     "api/og-image.js": {
       "includeFiles": "{api/_lib/fonts/*.ttf,node_modules/@resvg/resvg-wasm/index_bg.wasm}"
-    }
-  },
-  "schedules": {
-    "daily-tech-digest": {
-      "schedule": "30 23 * * *",
-      "timezone": "Asia/Kathmandu",
-      "function": "api/schedules/daily-tech-digest"
     }
   },
   "headers": [

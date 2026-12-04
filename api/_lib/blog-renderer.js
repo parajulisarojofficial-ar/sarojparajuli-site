@@ -3,12 +3,117 @@
  * sarojparajuli.com.np — XSS-Safe Markdown & SSR Blog Page Renderer
  * Renders Supabase-hosted articles & Daily AI/Tech Top 10 Briefings with
  * full SEO metadata, OpenGraph/Twitter cards, JSON-LD, dark/light sync,
- * reading progress bar, font size controls, verified sources, and Prev/Next Day.
+ * reading progress bar, font size controls, responsive figures/images,
+ * declarative Chart.js v4 interactive graphs (with SRI), sanitized inline SVG
+ * diagrams, TL;DR callouts, Quick-Jump TOC, FAQs, verified sources & Prev/Next.
  * ============================================================================
  */
 
 const SITE_ORIGIN = 'https://sarojparajuli.com.np';
 const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/assets/passport_photo.jpg`;
+
+const CHARTJS_CDN_URL = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js';
+const CHARTJS_SRI = 'sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC';
+
+const ALLOWED_CHART_TYPES = new Set([
+  'bar',
+  'line',
+  'doughnut',
+  'pie',
+  'radar',
+  'polarArea',
+  'scatter'
+]);
+
+const DEFAULT_CHART_PALETTE = [
+  '#0284c7', // sky-600
+  '#10b981', // emerald-500
+  '#f59e0b', // amber-500
+  '#8b5cf6', // violet-500
+  '#f43f5e', // rose-500
+  '#06b6d4', // cyan-500
+  '#ec4899', // pink-500
+  '#84cc16'  // lime-500
+];
+
+const SAFE_COLOR_RE = /^(#[0-9a-f]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d+))?\s*\)|hsla?\(\s*\d{1,3}\s*,\s*\d{1,3}%\s*,\s*\d{1,3}%(\s*,\s*(0|1|0?\.\d+))?\s*\)|[a-z]{3,20})$/i;
+
+const ALLOWED_SVG_TAGS = new Set([
+  'svg',
+  'g',
+  'path',
+  'rect',
+  'circle',
+  'ellipse',
+  'line',
+  'polyline',
+  'polygon',
+  'text',
+  'tspan',
+  'defs',
+  'lineargradient',
+  'radialgradient',
+  'stop',
+  'marker',
+  'title',
+  'desc'
+]);
+
+const ALLOWED_SVG_ATTRS = new Set([
+  'xmlns',
+  'viewbox',
+  'width',
+  'height',
+  'x',
+  'y',
+  'x1',
+  'y1',
+  'x2',
+  'y2',
+  'cx',
+  'cy',
+  'r',
+  'rx',
+  'ry',
+  'dx',
+  'dy',
+  'd',
+  'points',
+  'fill',
+  'stroke',
+  'stroke-width',
+  'stroke-dasharray',
+  'stroke-dashoffset',
+  'stroke-linecap',
+  'stroke-linejoin',
+  'opacity',
+  'fill-opacity',
+  'stroke-opacity',
+  'transform',
+  'font-size',
+  'font-family',
+  'font-weight',
+  'text-anchor',
+  'dominant-baseline',
+  'letter-spacing',
+  'offset',
+  'stop-color',
+  'stop-opacity',
+  'marker-end',
+  'marker-start',
+  'markerwidth',
+  'markerheight',
+  'refx',
+  'refy',
+  'orient',
+  'gradientunits',
+  'id',
+  'class',
+  'role',
+  'aria-label',
+  'aria-hidden',
+  'preserveaspectratio'
+]);
 
 function escapeHtml(str) {
   return String(str || '')
@@ -28,6 +133,15 @@ function escapeXml(str) {
     .replace(/'/g, '&apos;');
 }
 
+function escapeJsonForScript(value) {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
 function sanitizeUrl(url) {
   if (!url || typeof url !== 'string') return '#';
   const trimmed = url.replace(/[\u0000-\u001F\u007F]/g, '').trim();
@@ -41,6 +155,18 @@ function sanitizeUrl(url) {
     return '/' + trimmed.replace(/^\.?\//, '');
   }
   return '#';
+}
+
+function slugifyHeading(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/\*\*/g, '')
+    .replace(/`/g, '')
+    .replace(/[^a-z0-9\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .slice(0, 64) || 'section';
 }
 
 function formatHumanDate(rawDate) {
@@ -65,6 +191,254 @@ function formatHumanDate(rawDate) {
   });
 }
 
+function sanitizeChartColor(value) {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return SAFE_COLOR_RE.test(trimmed) ? trimmed : undefined;
+  }
+  if (Array.isArray(value)) {
+    const clean = value
+      .slice(0, 60)
+      .map((c) => (typeof c === 'string' && SAFE_COLOR_RE.test(c.trim()) ? c.trim() : null))
+      .filter(Boolean);
+    return clean.length > 0 ? clean : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Strictly validates and sanitizes a declarative Chart.js v4 specification.
+ * Strips all functions, HTML, event handlers, and non-whitelisted keys.
+ */
+function sanitizeChartSpec(rawInput, fallbackId = 'chart-1') {
+  let obj = rawInput;
+  if (typeof rawInput === 'string') {
+    const trimmed = rawInput.trim();
+    if (!trimmed || trimmed.length > 40000) return null;
+    try {
+      obj = JSON.parse(trimmed);
+    } catch (e) {
+      return null;
+    }
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+
+  const type = typeof obj.type === 'string' ? obj.type.trim() : '';
+  if (!ALLOWED_CHART_TYPES.has(type)) return null;
+
+  const rawData = obj.data;
+  if (!rawData || typeof rawData !== 'object' || !Array.isArray(rawData.datasets) || rawData.datasets.length === 0) {
+    return null;
+  }
+
+  const labels = Array.isArray(rawData.labels)
+    ? rawData.labels.slice(0, 60).map((lbl) => String(lbl ?? '').slice(0, 80))
+    : [];
+
+  const datasets = [];
+  for (let i = 0; i < Math.min(rawData.datasets.length, 12); i++) {
+    const ds = rawData.datasets[i];
+    if (!ds || typeof ds !== 'object' || !Array.isArray(ds.data)) continue;
+
+    const cleanPoints = [];
+    for (let j = 0; j < Math.min(ds.data.length, 100); j++) {
+      const pt = ds.data[j];
+      if (pt === null || pt === undefined) {
+        cleanPoints.push(null);
+      } else if (typeof pt === 'number' && Number.isFinite(pt)) {
+        cleanPoints.push(pt);
+      } else if (typeof pt === 'string' && pt.trim() !== '' && Number.isFinite(Number(pt))) {
+        cleanPoints.push(Number(pt));
+      } else if (type === 'scatter' && pt && typeof pt === 'object') {
+        const x = Number(pt.x);
+        const y = Number(pt.y);
+        if (Number.isFinite(x) && Number.isFinite(y)) {
+          cleanPoints.push({ x, y });
+        }
+      }
+    }
+    if (cleanPoints.length === 0) continue;
+
+    const cleanDs = {
+      label: typeof ds.label === 'string' ? ds.label.trim().slice(0, 80) : `Series ${i + 1}`,
+      data: cleanPoints
+    };
+
+    const bg = sanitizeChartColor(ds.backgroundColor);
+    const border = sanitizeChartColor(ds.borderColor);
+    if (bg !== undefined) cleanDs.backgroundColor = bg;
+    if (border !== undefined) cleanDs.borderColor = border;
+
+    if (typeof ds.borderWidth === 'number' && Number.isFinite(ds.borderWidth)) {
+      cleanDs.borderWidth = Math.max(0, Math.min(6, ds.borderWidth));
+    }
+    if (typeof ds.fill === 'boolean') cleanDs.fill = ds.fill;
+    if (typeof ds.tension === 'number' && Number.isFinite(ds.tension)) {
+      cleanDs.tension = Math.max(0, Math.min(0.6, ds.tension));
+    }
+    if (typeof ds.borderRadius === 'number' && Number.isFinite(ds.borderRadius)) {
+      cleanDs.borderRadius = Math.max(0, Math.min(16, ds.borderRadius));
+    }
+    if (typeof ds.pointRadius === 'number' && Number.isFinite(ds.pointRadius)) {
+      cleanDs.pointRadius = Math.max(0, Math.min(10, ds.pointRadius));
+    }
+
+    datasets.push(cleanDs);
+  }
+
+  if (datasets.length === 0) return null;
+
+  const rawId = typeof obj.id === 'string' && obj.id.trim()
+    ? obj.id.trim().replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 48)
+    : fallbackId;
+  const safeId = rawId || fallbackId;
+
+  const rawOpts = obj.options && typeof obj.options === 'object' && !Array.isArray(obj.options) ? obj.options : {};
+  const isCircular = type === 'pie' || type === 'doughnut' || type === 'polarArea';
+  const options = {
+    indexAxis: rawOpts.indexAxis === 'y' ? 'y' : 'x',
+    stacked: Boolean(rawOpts.stacked),
+    xLabel: typeof rawOpts.xLabel === 'string' ? rawOpts.xLabel.trim().slice(0, 80) : '',
+    yLabel: typeof rawOpts.yLabel === 'string' ? rawOpts.yLabel.trim().slice(0, 80) : '',
+    unit: typeof rawOpts.unit === 'string' ? rawOpts.unit.trim().slice(0, 16) : '',
+    showLegend: typeof rawOpts.showLegend === 'boolean' ? rawOpts.showLegend : (datasets.length > 1 || isCircular)
+  };
+
+  const height = typeof obj.height === 'number' && Number.isFinite(obj.height)
+    ? Math.max(220, Math.min(520, Math.round(obj.height)))
+    : (isCircular ? 300 : 340);
+
+  return {
+    id: safeId,
+    type,
+    title: typeof obj.title === 'string' ? obj.title.trim().slice(0, 140) : '',
+    subtitle: typeof obj.subtitle === 'string' ? obj.subtitle.trim().slice(0, 220) : '',
+    source: typeof obj.source === 'string' ? obj.source.trim().slice(0, 180) : '',
+    height,
+    data: { labels, datasets },
+    options
+  };
+}
+
+function renderChartFigure(spec, domId) {
+  if (!spec) return '';
+  const safeDomId = escapeHtml(domId);
+  const ariaLabel = spec.title || `Interactive ${spec.type} chart`;
+  const headerHtml = (spec.title || spec.subtitle)
+    ? `<div class="mb-4 space-y-1">
+        ${spec.title ? `<div class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug">${escapeHtml(spec.title)}</div>` : ''}
+        ${spec.subtitle ? `<div class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(spec.subtitle)}</div>` : ''}
+      </div>`
+    : '';
+
+  const footerHtml = spec.source
+    ? `<figcaption class="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-slate-800/70 text-[11px] font-mono text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+        <span>Source: ${escapeHtml(spec.source)}</span>
+        <span class="uppercase tracking-wider text-sky-600 dark:text-sky-400">Interactive Chart</span>
+      </figcaption>`
+    : `<figcaption class="sr-only">${escapeHtml(ariaLabel)}</figcaption>`;
+
+  return `
+    <figure class="my-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/80 p-4 sm:p-6 shadow-sm" data-blog-chart-card>
+      ${headerHtml}
+      <div class="relative w-full" style="height: ${spec.height}px">
+        <canvas id="${safeDomId}" role="img" aria-label="${escapeHtml(ariaLabel)}"></canvas>
+      </div>
+      <script type="application/json" class="blog-chart-config" data-chart-id="${safeDomId}">${escapeJsonForScript(spec)}</script>
+      ${footerHtml}
+    </figure>`;
+}
+
+/**
+ * Strict allowlist sanitizer for inline SVG diagrams.
+ * Strips scripts, foreignObject, use, image, links, styles, event handlers, and external URLs.
+ */
+function sanitizeSafeSvg(rawSvg) {
+  if (!rawSvg || typeof rawSvg !== 'string') return '';
+  const trimmed = rawSvg.trim();
+  if (trimmed.length === 0 || trimmed.length > 60000) return '';
+  if (!/<svg[\s>]/i.test(trimmed)) return '';
+
+  // Remove dangerous containers and XML directives before tag filtering
+  let cleaned = trimmed
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<\?[\s\S]*?\?>/g, '')
+    .replace(/<!DOCTYPE[\s\S]*?>/gi, '')
+    .replace(/<!ENTITY[\s\S]*?>/gi, '')
+    .replace(/<\s*(script|style|foreignobject|iframe|object|embed|audio|video|animate|set|handler)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+    .replace(/<\s*(script|style|foreignobject|iframe|object|embed|use|image|a)\b[^>]*\/?>/gi, '');
+
+  // Filter every remaining tag and attribute against strict whitelists
+  cleaned = cleaned.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)([^>]*)>/g, (match, closingSlash, tagName, rawAttrs) => {
+    const lowerTag = tagName.toLowerCase();
+    if (!ALLOWED_SVG_TAGS.has(lowerTag)) return '';
+    if (closingSlash) return `</${tagName}>`;
+
+    const isSelfClosing = /\/\s*$/.test(rawAttrs);
+    const attrSource = isSelfClosing ? rawAttrs.replace(/\/\s*$/, '') : rawAttrs;
+    const safeAttrs = [];
+
+    const attrRe = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    let m;
+    while ((m = attrRe.exec(attrSource)) !== null) {
+      const attrName = m[1];
+      const lowerAttr = attrName.toLowerCase();
+      const attrVal = (m[2] !== undefined ? m[2] : m[3]) || '';
+
+      if (lowerAttr.startsWith('on') || !ALLOWED_SVG_ATTRS.has(lowerAttr)) continue;
+
+      const compactVal = attrVal.replace(/[\u0000-\u0020]+/g, '').toLowerCase();
+      if (
+        compactVal.includes('javascript:') ||
+        compactVal.includes('vbscript:') ||
+        compactVal.includes('data:') ||
+        compactVal.includes('expression(') ||
+        /url\((?!#)/i.test(compactVal)
+      ) {
+        continue;
+      }
+
+      safeAttrs.push(`${attrName}="${escapeHtml(attrVal)}"`);
+    }
+
+    if (lowerTag === 'svg' && !safeAttrs.some((a) => /^class=/i.test(a))) {
+      safeAttrs.push('class="w-full h-auto max-h-[460px] mx-auto"');
+    }
+
+    const attrStr = safeAttrs.length > 0 ? ' ' + safeAttrs.join(' ') : '';
+    return `<${tagName}${attrStr}${isSelfClosing ? ' /' : ''}>`;
+  });
+
+  if (!/<svg[\s>]/i.test(cleaned) || !/<\/svg>/i.test(cleaned)) return '';
+
+  return `<figure class="my-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/80 p-4 sm:p-5 overflow-x-auto shadow-sm">${cleaned}</figure>`;
+}
+
+function renderImageFigure({ url, alt = '', caption = '', credit = '', isHero = false }) {
+  const safeSrc = sanitizeUrl(url);
+  if (!safeSrc || safeSrc === '#') return '';
+  const cleanAlt = String(alt || caption || 'Article illustration').trim().slice(0, 240);
+  const cleanCaption = String(caption || alt || '').trim().slice(0, 320);
+  const cleanCredit = String(credit || '').trim().slice(0, 120);
+
+  const imgClass = isHero
+    ? 'w-full h-auto max-h-[460px] object-cover bg-slate-100 dark:bg-slate-900'
+    : 'w-full h-auto max-h-[520px] object-contain bg-slate-100/70 dark:bg-slate-900/70';
+
+  const captionHtml = (cleanCaption || cleanCredit)
+    ? `<figcaption class="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 border-t border-slate-200/70 dark:border-slate-800/70 flex flex-wrap items-center justify-between gap-2">
+        <span>${escapeHtml(cleanCaption)}</span>
+        ${cleanCredit ? `<span class="font-mono text-[11px] text-slate-500 dark:text-slate-500">${escapeHtml(cleanCredit)}</span>` : ''}
+      </figcaption>`
+    : '';
+
+  return `
+    <figure class="${isHero ? 'my-2' : 'my-7'} rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 shadow-sm">
+      <img src="${escapeHtml(safeSrc)}" alt="${escapeHtml(cleanAlt)}" loading="${isHero ? 'eager' : 'lazy'}" decoding="async" class="${imgClass}">
+      ${captionHtml}
+    </figure>`;
+}
+
 function renderInlineMarkdown(rawText) {
   // Escape ALL raw HTML first — guarantees zero XSS regardless of upstream content
   let s = escapeHtml(rawText);
@@ -77,6 +451,14 @@ function renderInlineMarkdown(rawText) {
       `<code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-300 font-mono text-[0.88em]">${code}</code>`
     );
     return `\u0000CODE${idx}\u0000`;
+  });
+
+  // Inline Markdown images: ![alt](url)
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, rawHref) => {
+    const decodedHref = rawHref.replace(/&amp;/g, '&');
+    const safeHref = sanitizeUrl(decodedHref);
+    if (safeHref === '#') return '';
+    return `<img src="${escapeHtml(safeHref)}" alt="${alt}" loading="lazy" decoding="async" class="inline-block max-w-full rounded-xl my-2 border border-slate-200 dark:border-slate-800">`;
   });
 
   // Markdown links: [label](url)
@@ -103,15 +485,33 @@ function renderInlineMarkdown(rawText) {
 
 /**
  * Converts Markdown into clean, XSS-safe Tailwind-styled HTML.
- * Recognizes numbered daily Top 10 headings (e.g. "### 01. Headline") for crisp visual styling.
+ * Supports:
+ * - Numbered daily Top 10 headings ("### 01. Headline")
+ * - Responsive <figure> images: ![Alt](url "Optional caption")
+ * - Declarative Chart.js v4 blocks: ```chartjs { ... } ``` and {{chart:<id>}}
+ * - Strictly sanitized inline SVG diagrams: ```svg <svg>...</svg> ```
+ * - Tables, blockquotes, lists, code blocks, and anchor-linked headings.
  */
-function renderSafeMarkdown(markdown) {
+function renderSafeMarkdown(markdown, options = {}) {
   const lines = String(markdown || '').replace(/\r\n/g, '\n').split('\n');
   const html = [];
   let inCodeBlock = false;
+  let codeFenceLang = '';
   let codeLines = [];
   let listType = null; // 'ul' | 'ol'
   let paraLines = [];
+
+  const chartsById = options.chartsById instanceof Map ? options.chartsById : new Map();
+  const usedChartIds = options.usedChartIds instanceof Set ? options.usedChartIds : new Set();
+  const chartCounter = options.chartCounter || { count: 0 };
+  const usedHeadingIds = new Map();
+
+  const nextHeadingId = (text) => {
+    const base = `sec-${slugifyHeading(text)}`;
+    const seen = usedHeadingIds.get(base) || 0;
+    usedHeadingIds.set(base, seen + 1);
+    return seen === 0 ? base : `${base}-${seen + 1}`;
+  };
 
   const flushPara = () => {
     if (paraLines.length === 0) return;
@@ -129,18 +529,41 @@ function renderSafeMarkdown(markdown) {
     const line = lines[i];
     const trimmed = line.trim();
 
-    // Fenced code blocks
+    // Fenced code / chartjs / svg blocks
     if (trimmed.startsWith('```')) {
       flushPara();
       flushList();
       if (!inCodeBlock) {
         inCodeBlock = true;
+        codeFenceLang = trimmed.slice(3).trim().toLowerCase().split(/\s+/)[0] || '';
         codeLines = [];
       } else {
-        html.push(
-          `<pre class="p-4 rounded-xl bg-slate-900 text-slate-100 border border-slate-800 overflow-x-auto text-xs sm:text-sm font-mono leading-relaxed my-4"><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`
-        );
+        const blockContent = codeLines.join('\n');
+        if (codeFenceLang === 'chartjs' || codeFenceLang === 'chart') {
+          const fallbackId = `blog-chart-${chartCounter.count + 1}`;
+          const spec = sanitizeChartSpec(blockContent, fallbackId);
+          if (spec) {
+            chartCounter.count += 1;
+            const domId = `blog-chart-${chartCounter.count}`;
+            if (spec.id) usedChartIds.add(spec.id);
+            html.push(renderChartFigure(spec, domId));
+          } else {
+            html.push(
+              `<div class="my-4 p-3 rounded-xl border border-amber-500/30 bg-amber-500/5 text-xs font-mono text-amber-700 dark:text-amber-300">Chart specification could not be rendered safely.</div>`
+            );
+          }
+        } else if (codeFenceLang === 'svg') {
+          const safeSvgHtml = sanitizeSafeSvg(blockContent);
+          if (safeSvgHtml) {
+            html.push(safeSvgHtml);
+          }
+        } else {
+          html.push(
+            `<pre class="p-4 rounded-xl bg-slate-900 text-slate-100 border border-slate-800 overflow-x-auto text-xs sm:text-sm font-mono leading-relaxed my-4"><code>${escapeHtml(blockContent)}</code></pre>`
+          );
+        }
         inCodeBlock = false;
+        codeFenceLang = '';
         codeLines = [];
       }
       continue;
@@ -154,6 +577,35 @@ function renderSafeMarkdown(markdown) {
     if (!trimmed) {
       flushPara();
       flushList();
+      continue;
+    }
+
+    // Inline chart placeholder referencing editorial_meta.charts: {{chart:<id>}}
+    const chartRefMatch = trimmed.match(/^\{\{\s*chart:([a-zA-Z0-9_-]+)\s*\}\}$/);
+    if (chartRefMatch) {
+      flushPara();
+      flushList();
+      const refId = chartRefMatch[1];
+      const spec = chartsById.get(refId);
+      if (spec) {
+        chartCounter.count += 1;
+        usedChartIds.add(refId);
+        html.push(renderChartFigure(spec, `blog-chart-${chartCounter.count}`));
+      }
+      continue;
+    }
+
+    // Standalone Markdown figure image: ![Alt](url "Optional caption") or ![Alt](url)
+    const figureMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)$/);
+    if (figureMatch) {
+      flushPara();
+      flushList();
+      const figHtml = renderImageFigure({
+        alt: figureMatch[1],
+        url: figureMatch[2],
+        caption: figureMatch[3] || figureMatch[1]
+      });
+      if (figHtml) html.push(figHtml);
       continue;
     }
 
@@ -185,8 +637,9 @@ function renderSafeMarkdown(markdown) {
           `</h3>`
         );
       } else if (level === 1 || level === 2) {
+        const headingId = nextHeadingId(text);
         html.push(
-          `<h2 class="mt-8 mb-3 font-serif text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">${renderInlineMarkdown(text)}</h2>`
+          `<h2 id="${escapeHtml(headingId)}" class="scroll-mt-24 mt-8 mb-3 font-serif text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">${renderInlineMarkdown(text)}</h2>`
         );
       } else if (level === 3) {
         html.push(
@@ -287,7 +740,7 @@ function renderSafeMarkdown(markdown) {
 
   flushPara();
   flushList();
-  if (inCodeBlock && codeLines.length > 0) {
+  if (inCodeBlock && codeLines.length > 0 && codeFenceLang !== 'chartjs' && codeFenceLang !== 'chart' && codeFenceLang !== 'svg') {
     html.push(
       `<pre class="p-4 rounded-xl bg-slate-900 text-slate-100 border border-slate-800 overflow-x-auto text-xs sm:text-sm font-mono leading-relaxed my-4"><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`
     );
@@ -302,6 +755,31 @@ function resolveOgImage(coverImage) {
   if (!trimmed) return DEFAULT_OG_IMAGE;
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   return `${SITE_ORIGIN}/${trimmed.replace(/^\/+/, '')}`;
+}
+
+function renderTldrBox(tldr) {
+  if (!Array.isArray(tldr) || tldr.length === 0) return '';
+  const items = tldr
+    .map((item) => String(item || '').trim())
+    .filter(Boolean)
+    .slice(0, 5);
+  if (items.length === 0) return '';
+
+  const listHtml = items
+    .map(
+      (bullet) =>
+        `<li class="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">` +
+          `<span class="inline-block w-1.5 h-1.5 rounded-full bg-sky-500 mt-2 shrink-0"></span>` +
+          `<span>${renderInlineMarkdown(bullet)}</span>` +
+        `</li>`
+    )
+    .join('\n');
+
+  return `
+    <aside aria-label="TL;DR Key Takeaways" class="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-sky-500/8 via-cyan-500/5 to-emerald-500/8 border border-sky-500/25 space-y-2.5">
+      <div class="font-mono text-[11px] uppercase tracking-widest text-sky-700 dark:text-sky-400 font-bold">TL;DR &bull; Key Takeaways</div>
+      <ul class="space-y-1.5">${listHtml}</ul>
+    </aside>`;
 }
 
 function renderSourcesSection(sources) {
@@ -352,6 +830,32 @@ function extractTopTenToc(markdown) {
   return items;
 }
 
+function extractArticleToc(markdown) {
+  const items = [];
+  const lines = String(markdown || '').replace(/\r\n/g, '\n').split('\n');
+  const seenIds = new Map();
+  let inFence = false;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('```')) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const m = trimmed.match(/^#{1,2}\s+(.+)$/);
+    if (m) {
+      const title = m[1].replace(/\*\*/g, '').replace(/`/g, '').trim();
+      const base = `sec-${slugifyHeading(title)}`;
+      const seen = seenIds.get(base) || 0;
+      seenIds.set(base, seen + 1);
+      const id = seen === 0 ? base : `${base}-${seen + 1}`;
+      items.push({ index: String(items.length + 1).padStart(2, '0'), id, title });
+    }
+  }
+  return items;
+}
+
 function renderTopTenToc(tocItems) {
   if (!Array.isArray(tocItems) || tocItems.length < 3) return '';
   const links = tocItems
@@ -367,6 +871,26 @@ function renderTopTenToc(tocItems) {
   return `
     <nav aria-label="In today's Top 10" class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
       <div class="font-mono text-[11px] uppercase tracking-widest text-sky-600 dark:text-sky-400 font-bold">Quick Jump &bull; Top ${tocItems.length} Stories</div>
+      <ol class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">${links}</ol>
+    </nav>`;
+}
+
+function renderArticleToc(tocItems) {
+  if (!Array.isArray(tocItems) || tocItems.length < 3) return '';
+  const links = tocItems
+    .slice(0, 12)
+    .map(
+      (item) =>
+        `<li><a href="#${escapeHtml(item.id)}" class="flex items-start gap-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 transition">` +
+          `<span class="font-mono text-[11px] font-bold text-sky-600 dark:text-sky-400 shrink-0 mt-0.5">${item.index}</span>` +
+          `<span class="hover:underline">${escapeHtml(item.title)}</span>` +
+        `</a></li>`
+    )
+    .join('\n');
+
+  return `
+    <nav aria-label="Table of contents" class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+      <div class="font-mono text-[11px] uppercase tracking-widest text-sky-600 dark:text-sky-400 font-bold">Quick Jump &bull; In This Article</div>
       <ol class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">${links}</ol>
     </nav>`;
 }
@@ -443,6 +967,170 @@ function renderPrevNextNav(prevDigest, nextDigest) {
   return `<nav aria-label="Daily briefing navigation" class="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-3">${prevHtml}${nextHtml}</nav>`;
 }
 
+function renderChartHydrationScript() {
+  return `
+  <script>
+    (function () {
+      const PALETTE = ${JSON.stringify(DEFAULT_CHART_PALETTE)};
+      const instances = [];
+
+      function getThemeColors() {
+        const isDark = document.documentElement.classList.contains('dark');
+        return {
+          text: isDark ? '#cbd5e1' : '#334155',
+          grid: isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)',
+          tooltipBg: isDark ? '#0f172a' : '#ffffff',
+          tooltipBorder: isDark ? '#334155' : '#cbd5e1',
+          tooltipText: isDark ? '#f8fafc' : '#0f172a'
+        };
+      }
+
+      function applyChartTheme(chart) {
+        const c = getThemeColors();
+        if (chart.options.plugins && chart.options.plugins.legend && chart.options.plugins.legend.labels) {
+          chart.options.plugins.legend.labels.color = c.text;
+        }
+        if (chart.options.plugins && chart.options.plugins.tooltip) {
+          chart.options.plugins.tooltip.backgroundColor = c.tooltipBg;
+          chart.options.plugins.tooltip.titleColor = c.tooltipText;
+          chart.options.plugins.tooltip.bodyColor = c.tooltipText;
+          chart.options.plugins.tooltip.borderColor = c.tooltipBorder;
+        }
+        if (chart.options.scales) {
+          Object.keys(chart.options.scales).forEach(function (axisKey) {
+            const axis = chart.options.scales[axisKey];
+            if (axis.ticks) axis.ticks.color = c.text;
+            if (axis.grid) axis.grid.color = c.grid;
+            if (axis.title) axis.title.color = c.text;
+            if (axis.pointLabels) axis.pointLabels.color = c.text;
+            if (axis.angleLines) axis.angleLines.color = c.grid;
+          });
+        }
+        chart.update('none');
+      }
+
+      function initCharts() {
+        if (typeof window.Chart === 'undefined') return;
+        const nodes = document.querySelectorAll('script.blog-chart-config[type="application/json"]');
+        const theme = getThemeColors();
+
+        nodes.forEach(function (node) {
+          const canvasId = node.getAttribute('data-chart-id');
+          const canvas = canvasId ? document.getElementById(canvasId) : null;
+          if (!canvas) return;
+
+          let spec;
+          try {
+            spec = JSON.parse(node.textContent || '{}');
+          } catch (e) {
+            return;
+          }
+          if (!spec || !spec.type || !spec.data || !Array.isArray(spec.data.datasets)) return;
+
+          const isCircular = spec.type === 'pie' || spec.type === 'doughnut' || spec.type === 'polarArea';
+          const datasets = spec.data.datasets.map(function (ds, idx) {
+            const color = PALETTE[idx % PALETTE.length];
+            const cloned = Object.assign({}, ds);
+            if (!cloned.backgroundColor) {
+              cloned.backgroundColor = isCircular
+                ? spec.data.labels.map(function (_, i) { return PALETTE[i % PALETTE.length]; })
+                : (spec.type === 'line' ? color + '26' : color + 'cc');
+            }
+            if (!cloned.borderColor) {
+              cloned.borderColor = isCircular ? '#0f172a' : color;
+            }
+            if (cloned.borderWidth === undefined) {
+              cloned.borderWidth = spec.type === 'line' ? 2.5 : (isCircular ? 2 : 1.5);
+            }
+            if (spec.type === 'bar' && cloned.borderRadius === undefined) {
+              cloned.borderRadius = 6;
+            }
+            if (spec.type === 'line' && cloned.tension === undefined) {
+              cloned.tension = 0.3;
+            }
+            return cloned;
+          });
+
+          const opts = spec.options || {};
+          const unit = opts.unit || '';
+          const chartOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: opts.indexAxis === 'y' ? 'y' : 'x',
+            plugins: {
+              legend: {
+                display: opts.showLegend !== false,
+                position: isCircular ? 'bottom' : 'top',
+                labels: { color: theme.text, usePointStyle: true, padding: 14, font: { family: 'Inter, sans-serif', size: 12 } }
+              },
+              tooltip: {
+                backgroundColor: theme.tooltipBg,
+                titleColor: theme.tooltipText,
+                bodyColor: theme.tooltipText,
+                borderColor: theme.tooltipBorder,
+                borderWidth: 1,
+                padding: 10,
+                callbacks: unit ? {
+                  label: function (ctx) {
+                    const raw = ctx.parsed && typeof ctx.parsed === 'object'
+                      ? (opts.indexAxis === 'y' ? ctx.parsed.x : ctx.parsed.y)
+                      : ctx.parsed;
+                    return (ctx.dataset.label ? ctx.dataset.label + ': ' : '') + raw + unit;
+                  }
+                } : undefined
+              }
+            }
+          };
+
+          if (!isCircular && spec.type !== 'radar') {
+            chartOptions.scales = {
+              x: {
+                stacked: Boolean(opts.stacked),
+                ticks: { color: theme.text, font: { family: 'JetBrains Mono, monospace', size: 11 } },
+                grid: { color: theme.grid },
+                title: opts.xLabel ? { display: true, text: opts.xLabel, color: theme.text, font: { size: 11, weight: '600' } } : { display: false }
+              },
+              y: {
+                stacked: Boolean(opts.stacked),
+                ticks: {
+                  color: theme.text,
+                  font: { family: 'JetBrains Mono, monospace', size: 11 },
+                  callback: unit ? function (v) { return v + unit; } : undefined
+                },
+                grid: { color: theme.grid },
+                title: opts.yLabel ? { display: true, text: opts.yLabel, color: theme.text, font: { size: 11, weight: '600' } } : { display: false }
+              }
+            };
+          } else if (spec.type === 'radar') {
+            chartOptions.scales = {
+              r: {
+                ticks: { color: theme.text, backdropColor: 'transparent' },
+                grid: { color: theme.grid },
+                angleLines: { color: theme.grid },
+                pointLabels: { color: theme.text, font: { size: 11 } }
+              }
+            };
+          }
+
+          try {
+            const chart = new window.Chart(canvas.getContext('2d'), {
+              type: spec.type,
+              data: { labels: spec.data.labels || [], datasets: datasets },
+              options: chartOptions
+            });
+            instances.push(chart);
+          } catch (e) {}
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', initCharts);
+      window.addEventListener('saroj-theme-change', function () {
+        instances.forEach(applyChartTheme);
+      });
+    })();
+  </script>`;
+}
+
 function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null, relatedPosts = [] } = {}) {
   const isDailyDigest = blog.post_kind === 'daily_digest' || Boolean(blog.is_automated);
   const isPersonal = blog.preferred_section === 0 || blog.blog_type === 'personal';
@@ -462,9 +1150,76 @@ function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null, relate
   const rawContent = blog.content || blog.excerpt || '';
   const wordCount = Number(meta.word_count) || rawContent.split(/\s+/).filter(Boolean).length;
   const verifiedSourceCount = Array.isArray(blog.sources) ? blog.sources.length : Number(meta.verified_sources_count || 0);
+
+  // Prepare editorial_meta.charts map for inline {{chart:<id>}} or trailing chart section
+  const metaCharts = Array.isArray(meta.charts)
+    ? meta.charts
+        .map((c, idx) => sanitizeChartSpec(c, `meta-chart-${idx + 1}`))
+        .filter(Boolean)
+    : [];
+  const chartsById = new Map();
+  metaCharts.forEach((spec) => {
+    if (spec.id) chartsById.set(spec.id, spec);
+  });
+  const usedChartIds = new Set();
+  const chartCounter = { count: 0 };
+
   const tocItems = isDailyDigest ? extractTopTenToc(rawContent) : [];
-  const tocHtml = isDailyDigest ? renderTopTenToc(tocItems) : '';
-  const bodyHtml = renderSafeMarkdown(rawContent);
+  const articleTocItems = !isDailyDigest ? extractArticleToc(rawContent) : [];
+  const tocHtml = isDailyDigest ? renderTopTenToc(tocItems) : renderArticleToc(articleTocItems);
+  const tldrHtml = renderTldrBox(meta.tldr);
+
+  const heroImageHtml = blog.cover_image
+    ? renderImageFigure({
+        url: blog.cover_image,
+        alt: meta.cover_alt || title,
+        caption: meta.cover_caption || '',
+        credit: meta.cover_credit || '',
+        isHero: true
+      })
+    : '';
+
+  const bodyHtml = renderSafeMarkdown(rawContent, {
+    chartsById,
+    usedChartIds,
+    chartCounter
+  });
+
+  // Render any remaining editorial_meta.charts not already placed inline
+  const unplacedCharts = metaCharts.filter((spec) => !usedChartIds.has(spec.id));
+  let extraChartsHtml = '';
+  if (unplacedCharts.length > 0) {
+    const renderedExtra = unplacedCharts
+      .map((spec) => {
+        chartCounter.count += 1;
+        return renderChartFigure(spec, `blog-chart-${chartCounter.count}`);
+      })
+      .join('\n');
+    extraChartsHtml = `
+      <section aria-label="Data and Visual Analysis" class="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4">
+        <h2 class="font-mono text-xs uppercase tracking-widest text-sky-600 dark:text-sky-400 font-bold">Data &amp; Visual Analysis</h2>
+        ${renderedExtra}
+      </section>`;
+  }
+
+  // Render any editorial_meta.images not already referenced in body markdown or cover_image
+  const metaImages = Array.isArray(meta.images) ? meta.images : [];
+  const unplacedImages = metaImages.filter((img) => {
+    if (!img || !img.url) return false;
+    const u = String(img.url).trim();
+    if (!u || u === blog.cover_image) return false;
+    return !rawContent.includes(u);
+  });
+  const extraImagesHtml = unplacedImages.length > 0
+    ? `<section aria-label="Article Visuals" class="mt-8 space-y-4">
+        ${unplacedImages
+          .slice(0, 8)
+          .map((img) => renderImageFigure({ url: img.url, alt: img.alt, caption: img.caption, credit: img.credit }))
+          .join('\n')}
+      </section>`
+    : '';
+
+  const hasCharts = chartCounter.count > 0;
   const faqs = Array.isArray(meta.faqs) ? meta.faqs.filter((f) => f && f.question && f.answer) : [];
   const faqHtml = renderFaqSection(faqs);
   const sourcesHtml = renderSourcesSection(blog.sources);
@@ -561,14 +1316,7 @@ function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null, relate
   }
 
   const jsonLd = { '@context': 'https://schema.org', '@graph': graph };
-
-  // Safely escape all script-breaking & line-separator characters inside JSON-LD (OWASP)
-  const safeJsonLd = JSON.stringify(jsonLd)
-    .replace(/</g, '\\u003c')
-    .replace(/>/g, '\\u003e')
-    .replace(/&/g, '\\u0026')
-    .replace(/\u2028/g, '\\u2028')
-    .replace(/\u2029/g, '\\u2029');
+  const safeJsonLd = escapeJsonForScript(jsonLd);
 
   const tagsHtml = tags.length > 0
     ? `<div class="flex flex-wrap items-center gap-1.5 pt-2">
@@ -581,13 +1329,19 @@ function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null, relate
         <div class="flex items-center gap-2.5">
           <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-sky-600 text-white font-mono font-bold text-[11px] shrink-0">10</span>
           <div>
-            <div class="font-bold text-slate-900 dark:text-white">Autonomous Daily AI &amp; Tech Intelligence Briefing</div>
-            <div class="text-slate-600 dark:text-slate-400">Aggregated from live primary labs, research papers &amp; engineering feeds, cross-verified automatically.</div>
+            <div class="font-bold text-slate-900 dark:text-white">Daily AI &amp; Tech Intelligence Briefing</div>
+            <div class="text-slate-600 dark:text-slate-400">Curated from primary labs, research papers &amp; engineering feeds with verified sources.</div>
           </div>
         </div>
         ${verifiedSourceCount > 0 ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-mono font-semibold">${verifiedSourceCount} Verified Sources</span>` : ''}
       </div>`
     : '';
+
+  const chartJsHeadTag = hasCharts
+    ? `\n  <script src="${CHARTJS_CDN_URL}" integrity="${CHARTJS_SRI}" crossorigin="anonymous" defer></script>`
+    : '';
+
+  const chartHydrationTag = hasCharts ? renderChartHydrationScript() : '';
 
   return `<!DOCTYPE html>
 <html lang="en" class="scroll-smooth dark">
@@ -623,7 +1377,7 @@ function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null, relate
 
   <script type="application/ld+json">${safeJsonLd}</script>
 
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>${chartJsHeadTag}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
@@ -737,13 +1491,17 @@ function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null, relate
         ${tagsHtml}
       </header>
 
+      ${heroImageHtml}
       ${automatedBannerHtml}
+      ${tldrHtml}
       ${tocHtml}
 
       <section class="prose-article space-y-4 leading-relaxed text-slate-700 dark:text-slate-300">
         ${bodyHtml}
       </section>
 
+      ${extraChartsHtml}
+      ${extraImagesHtml}
       ${faqHtml}
       ${sourcesHtml}
       ${prevNextHtml}
@@ -791,6 +1549,7 @@ function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null, relate
           const mode = isDark ? 'dark' : 'light';
           localStorage.setItem('saroj_theme', mode);
           localStorage.setItem('saroj_theme_mode', mode);
+          window.dispatchEvent(new CustomEvent('saroj-theme-change', { detail: { mode: mode } }));
         });
       }
 
@@ -807,7 +1566,7 @@ function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null, relate
       if (fontIncreaseBtn) fontIncreaseBtn.addEventListener('click', () => { if (currentSizeIndex < sizes.length - 1) { currentSizeIndex++; updateFontSize(); } });
       if (fontDecreaseBtn) fontDecreaseBtn.addEventListener('click', () => { if (currentSizeIndex > 0) { currentSizeIndex--; updateFontSize(); } });
     })();
-  </script>
+  </script>${chartHydrationTag}
   <script src="/js/blog-share.js?v=20261202_seo1" defer></script>
 </body>
 </html>`;
@@ -838,9 +1597,15 @@ function renderNotFoundPage(slug) {
 
 module.exports = {
   SITE_ORIGIN,
+  CHARTJS_CDN_URL,
+  CHARTJS_SRI,
+  ALLOWED_CHART_TYPES,
   escapeHtml,
   escapeXml,
+  escapeJsonForScript,
   sanitizeUrl,
+  sanitizeChartSpec,
+  sanitizeSafeSvg,
   formatHumanDate,
   renderSafeMarkdown,
   renderBlogHtmlPage,

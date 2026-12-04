@@ -133,6 +133,7 @@ module.exports = async (req, res) => {
 
     const html = renderBlogHtmlPage(blog, { prevDigest, nextDigest, relatedPosts });
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400');
     if (req.method === 'HEAD') return res.status(200).end();
     return res.status(200).send(html);
