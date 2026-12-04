@@ -83,7 +83,7 @@ function buildOgSvg({ title, excerpt, category, dateLabel, sourceCount, readTime
     .join('\n  ');
 
   const catLabel = String(category || 'TECH & AI BRIEFING').toUpperCase().slice(0, 34);
-  const catWidth = Math.max(180, catLabel.length * 11 + 42);
+  const catWidth = Math.min(480, Math.max(180, Math.round(catLabel.length * 11.5 + 44)));
   const metaRight = [dateLabel, readTime, sourceCount > 0 ? `${sourceCount} Verified Sources` : '']
     .filter(Boolean)
     .join('  •  ');
@@ -194,15 +194,21 @@ module.exports = async (req, res) => {
     } else if (rawSlug && rawSlug !== 'default' && supabase) {
       const { data, error } = await supabase
         .from('blogs')
-        .select('title, category, excerpt, read_time, digest_date, created_at, sources, editorial_meta')
+        .select('title, category, excerpt, read_time, post_kind, digest_date, created_at, sources, editorial_meta')
         .eq('slug', rawSlug)
         .eq('is_published', true)
         .maybeSingle();
 
       if (!error && data) {
-        title = (data.editorial_meta && data.editorial_meta.seo_title) || data.title || title;
+        let meta = data.editorial_meta;
+        if (typeof meta === 'string') {
+          try { meta = JSON.parse(meta); } catch (e) { meta = {}; }
+        }
+        meta = meta && typeof meta === 'object' ? meta : {};
+
+        title = meta.seo_title || data.title || title;
         excerpt = data.excerpt || excerpt;
-        category = data.category || category;
+        category = data.category || (data.post_kind === 'daily_digest' ? 'Daily AI & Tech Top 10' : 'Tech & Research Article');
         dateLabel = formatHumanDate(data.digest_date || data.created_at);
         readTime = data.read_time || '';
         sourceCount = Array.isArray(data.sources) ? data.sources.length : 0;
@@ -220,6 +226,7 @@ module.exports = async (req, res) => {
     const pngBuffer = Buffer.from(resvg.render().asPng());
 
     res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000');
     if (req.method === 'HEAD') return res.status(200).end();

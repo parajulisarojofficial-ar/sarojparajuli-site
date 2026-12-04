@@ -24,15 +24,18 @@ const STATIC_ENTRIES = [
     changefreq: 'weekly',
     priority: '0.95',
     images: [
-      { loc: `${SITE_ORIGIN}/assets/typing-tutor-og.jpg`, title: 'Free Online Typing Tutor – Touch Typing Practice & WPM Test' },
-      { loc: `${SITE_ORIGIN}/assets/typing-tutor-keyboard.jpg`, title: 'Color-coded finger map keyboard for touch typing practice' }
+      { loc: `${SITE_ORIGIN}/assets/typing-tutor-og.jpg` },
+      { loc: `${SITE_ORIGIN}/assets/typing-tutor-keyboard.jpg` }
     ]
   },
   {
     loc: `${SITE_ORIGIN}/blogs/history-of-gta-evolution-gta6-launch-analysis`,
     lastmod: '2026-11-30',
     changefreq: 'monthly',
-    priority: '0.8'
+    priority: '0.8',
+    images: [
+      { loc: `${SITE_ORIGIN}/og/history-of-gta-evolution-gta6-launch-analysis.png` }
+    ]
   },
   {
     loc: `${SITE_ORIGIN}/blogs/nepal-vs-india-a-cricket-diagnostic-report`,
@@ -40,20 +43,26 @@ const STATIC_ENTRIES = [
     changefreq: 'monthly',
     priority: '0.8',
     images: [
-      { loc: `${SITE_ORIGIN}/blogs/assets/nepal-cricket-autopsy-hero.jpg`, title: 'Nepal vs. India A: Diagnostic Report Card & The ODI Batting Mystery' }
+      { loc: `${SITE_ORIGIN}/blogs/assets/nepal-cricket-autopsy-hero.jpg` }
     ]
   },
   {
     loc: `${SITE_ORIGIN}/blogs/how-to-claim-free-com-np-domain-nepal`,
     lastmod: '2026-11-30',
     changefreq: 'monthly',
-    priority: '0.8'
+    priority: '0.8',
+    images: [
+      { loc: `${SITE_ORIGIN}/og/how-to-claim-free-com-np-domain-nepal.png` }
+    ]
   },
   {
     loc: `${SITE_ORIGIN}/blogs/optogenetics-retinitis-pigmentosa`,
     lastmod: '2026-11-30',
     changefreq: 'monthly',
-    priority: '0.8'
+    priority: '0.8',
+    images: [
+      { loc: `${SITE_ORIGIN}/og/optogenetics-retinitis-pigmentosa.png` }
+    ]
   }
 ];
 
@@ -68,10 +77,13 @@ function toIsoDate(raw) {
 module.exports = async (req, res) => {
   const entriesByLoc = new Map();
   for (const entry of STATIC_ENTRIES) {
-    entriesByLoc.set(entry.loc, { ...entry });
+    entriesByLoc.set(entry.loc, {
+      ...entry,
+      images: Array.isArray(entry.images) ? entry.images.map((img) => ({ ...img })) : []
+    });
   }
 
-  let latestDigestDate = null;
+  let latestPostDate = null;
 
   if (supabase) {
     try {
@@ -87,8 +99,8 @@ module.exports = async (req, res) => {
           if (!row.slug) continue;
           const loc = `${SITE_ORIGIN}/blogs/${encodeURIComponent(row.slug)}`;
           const lastmod = toIsoDate(row.updated_at || row.digest_date || row.created_at);
-          if (row.post_kind === 'daily_digest' && (!latestDigestDate || lastmod > latestDigestDate)) {
-            latestDigestDate = lastmod;
+          if (!latestPostDate || lastmod > latestPostDate) {
+            latestPostDate = lastmod;
           }
           const existing = entriesByLoc.get(loc);
           const entry = {
@@ -96,17 +108,16 @@ module.exports = async (req, res) => {
             lastmod,
             changefreq: row.post_kind === 'daily_digest' ? 'weekly' : 'monthly',
             priority: row.post_kind === 'daily_digest' ? '0.85' : '0.8',
-            images: existing && existing.images ? existing.images : []
+            images: existing && Array.isArray(existing.images) ? [...existing.images] : []
           };
           if (row.cover_image && entry.images.length === 0) {
             const imgLoc = /^https?:\/\//i.test(row.cover_image)
               ? row.cover_image
               : `${SITE_ORIGIN}/${row.cover_image.replace(/^\/+/, '')}`;
-            entry.images.push({ loc: imgLoc, title: row.title || row.slug });
-          } else if (entry.images.length === 0 && row.post_kind === 'daily_digest') {
+            entry.images.push({ loc: imgLoc });
+          } else if (entry.images.length === 0) {
             entry.images.push({
-              loc: `${SITE_ORIGIN}/og/${encodeURIComponent(row.slug)}.png`,
-              title: row.title || row.slug
+              loc: `${SITE_ORIGIN}/og/${encodeURIComponent(row.slug)}.png`
             });
           }
           entriesByLoc.set(loc, entry);
@@ -117,9 +128,10 @@ module.exports = async (req, res) => {
     }
   }
 
-  if (latestDigestDate) {
-    entriesByLoc.get(`${SITE_ORIGIN}/`).lastmod = latestDigestDate;
-    entriesByLoc.get(`${SITE_ORIGIN}/blogs`).lastmod = latestDigestDate;
+  if (latestPostDate) {
+    entriesByLoc.get(`${SITE_ORIGIN}/`).lastmod = latestPostDate;
+    entriesByLoc.get(`${SITE_ORIGIN}/blogs`).lastmod = latestPostDate;
+    entriesByLoc.get(`${SITE_ORIGIN}/blogs/archive`).lastmod = latestPostDate;
   }
 
   const urlNodes = Array.from(entriesByLoc.values())
