@@ -134,7 +134,7 @@ module.exports = async (req, res) => {
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_ORIGIN },
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
           { '@type': 'ListItem', position: 2, name: 'Blogs Archive', item: canonicalUrl }
         ]
       },
@@ -225,6 +225,7 @@ module.exports = async (req, res) => {
 </html>`;
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Link', `<${canonicalUrl}>; rel="canonical"`);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=1800, stale-while-revalidate=86400');
   if (req.method === 'HEAD') return res.status(200).end();

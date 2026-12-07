@@ -1257,13 +1257,13 @@ function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null, relate
         '@type': 'Person',
         '@id': `${SITE_ORIGIN}/#about`,
         name: 'Saroj Parajuli',
-        url: SITE_ORIGIN
+        url: `${SITE_ORIGIN}/`
       },
       publisher: {
         '@type': 'Person',
         '@id': `${SITE_ORIGIN}/#about`,
         name: 'Saroj Parajuli',
-        url: SITE_ORIGIN,
+        url: `${SITE_ORIGIN}/`,
         logo: {
           '@type': 'ImageObject',
           url: `${SITE_ORIGIN}/assets/passport_photo.jpg`
@@ -1277,7 +1277,7 @@ function renderBlogHtmlPage(blog, { prevDigest = null, nextDigest = null, relate
       '@type': 'BreadcrumbList',
       '@id': `${canonicalUrl}#breadcrumb`,
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_ORIGIN },
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
         { '@type': 'ListItem', position: 2, name: 'Blogs & Tech Updates', item: `${SITE_ORIGIN}/blogs/archive` },
         { '@type': 'ListItem', position: 3, name: seoTitle, item: canonicalUrl }
       ]

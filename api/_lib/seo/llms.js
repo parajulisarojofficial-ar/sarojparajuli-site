@@ -110,6 +110,7 @@ module.exports = async (req, res) => {
   lines.push('');
 
   res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+  res.setHeader('Link', `<${SITE_ORIGIN}/llms.txt>; rel="canonical"`);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400');
   if (req.method === 'HEAD') return res.status(200).end();

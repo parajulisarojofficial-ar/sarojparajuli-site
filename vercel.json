@@ -135,6 +135,16 @@
           "value": "public, max-age=31536000, immutable"
         }
       ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "sarojparajuli-site.vercel.app" }],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
     }
   ],
   "redirects": [
@@ -155,7 +165,8 @@
     { "source": "/typingtutor", "destination": "/typing-tutor", "permanent": true },
     { "source": "/typing-test", "destination": "/typing-tutor", "permanent": true },
     { "source": "/touch-typing", "destination": "/typing-tutor", "permanent": true },
-    { "source": "/super-typist", "destination": "/typing-tutor", "permanent": true }
+    { "source": "/super-typist", "destination": "/typing-tutor", "permanent": true },
+    { "source": "/feed.xml", "destination": "/rss.xml", "permanent": true }
   ],
   "rewrites": [
     {
@@ -200,10 +211,6 @@
     },
     {
       "source": "/rss.xml",
-      "destination": "/api/seo?route=rss"
-    },
-    {
-      "source": "/feed.xml",
       "destination": "/api/seo?route=rss"
     },
     {

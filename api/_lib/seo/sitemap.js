@@ -16,7 +16,6 @@ const supabase = SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPAB
 
 const STATIC_ENTRIES = [
   { loc: `${SITE_ORIGIN}/`, lastmod: '2026-12-01', changefreq: 'daily', priority: '1.0' },
-  { loc: `${SITE_ORIGIN}/blogs`, lastmod: '2026-12-01', changefreq: 'daily', priority: '0.95' },
   { loc: `${SITE_ORIGIN}/blogs/archive`, lastmod: '2026-12-01', changefreq: 'daily', priority: '0.9' },
   {
     loc: `${SITE_ORIGIN}/typing-tutor`,
@@ -130,7 +129,6 @@ module.exports = async (req, res) => {
 
   if (latestPostDate) {
     entriesByLoc.get(`${SITE_ORIGIN}/`).lastmod = latestPostDate;
-    entriesByLoc.get(`${SITE_ORIGIN}/blogs`).lastmod = latestPostDate;
     entriesByLoc.get(`${SITE_ORIGIN}/blogs/archive`).lastmod = latestPostDate;
   }
 

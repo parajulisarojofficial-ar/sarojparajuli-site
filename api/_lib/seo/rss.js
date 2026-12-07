@@ -70,7 +70,7 @@ module.exports = async (req, res) => {
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>Saroj Parajuli — Tech Updates, Research &amp; Daily AI Top 10</title>
-    <link>${SITE_ORIGIN}/blogs</link>
+    <link>${SITE_ORIGIN}/blogs/archive</link>
     <description>Daily end-of-day AI, Tech &amp; Innovation Top 10 briefings alongside deep technical guides and statistical research from Kathmandu, Nepal.</description>
     <language>en-us</language>
     <lastBuildDate>${escapeXml(lastBuildDate)}</lastBuildDate>
@@ -81,6 +81,8 @@ ${itemsXml}
 `;
 
   res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
+  res.setHeader('Link', `<${SITE_ORIGIN}/rss.xml>; rel="canonical"`);
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400');
+  if (req.method === 'HEAD') return res.status(200).end();
   return res.status(200).send(rssXml);
 };
