@@ -122,6 +122,7 @@
 
     // Auth & persistence
     authChecked: false,
+    authGeneration: 0,
     authenticated: false,
     user: null,
     mailConfigured: true,
@@ -135,6 +136,7 @@
 
     // Active typing session
     lesson: null,
+    userSelectedLesson: false,
     stationIndex: 0,
     targetText: "",
     typedChars: [], // used in backspace-flow mode
@@ -197,36 +199,79 @@
   // API CALLS (Credentials Included for HttpOnly Session Cookie)
   // --------------------------------------------------------------------------
   async function apiRequest(url, options = {}) {
-    const resp = await fetch(url, {
-      credentials: "same-origin",
-      headers: {
-        "Content-Type": "application/json",
-        ...(options.headers || {})
-      },
-      ...options
-    });
-    const data = await resp.json().catch(() => ({}));
-    return { ok: resp.ok, status: resp.status, data };
+    try {
+      const resp = await fetch(url, {
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          ...(options.headers || {})
+        },
+        ...options
+      });
+      const data = await resp.json().catch(() => ({}));
+      return { ok: resp.ok, status: resp.status, data };
+    } catch (e) {
+      return {
+        ok: false,
+        status: 0,
+        data: { error: "Network error. Please check your connection." }
+      };
+    }
+  }
+
+  async function applyAuthenticatedSession({ user, days, keyStats, syncGuest = false, forceResume = false }) {
+    state.authGeneration += 1;
+    state.authenticated = true;
+    state.user = user;
+
+    if (days && typeof days === "object") {
+      state.cloudDays = days;
+      state.cloudKeyStats = keyStats && typeof keyStats === "object" ? keyStats : {};
+    } else {
+      await loadCloudProgress();
+    }
+
+    if (syncGuest) {
+      await syncGuestProgressToCloud();
+    }
+
+    applyPreferencesToUI();
+    renderAccountBar();
+    renderEntryGateIfNeeded();
+    const pos = resumeToRecommendedLesson({ force: forceResume });
+    renderActiveView();
+    return pos;
   }
 
   async function checkSession() {
+    const gen = state.authGeneration;
     const res = await apiRequest("/api/typing-auth", { method: "GET" });
+    if (gen !== state.authGeneration) return;
+
     state.authChecked = true;
     if (res.ok && res.data) {
       state.mailConfigured = Boolean(res.data.mailConfigured);
       if (res.data.fromEmail) state.fromEmail = res.data.fromEmail;
       if (res.data.authenticated && res.data.user) {
-        state.authenticated = true;
-        state.user = res.data.user;
-        await loadCloudProgress();
-      } else {
-        state.authenticated = false;
-        state.user = null;
+        await applyAuthenticatedSession({
+          user: res.data.user,
+          days: res.data.days,
+          keyStats: res.data.keyStats,
+          syncGuest: false,
+          forceResume: false
+        });
+        return;
       }
+      state.authenticated = false;
+      state.user = null;
     }
     applyPreferencesToUI();
     renderAccountBar();
     renderEntryGateIfNeeded();
+    if (state.lesson) {
+      populateLessonSelectors();
+      renderStationTabs();
+    }
     renderActiveView();
   }
 
@@ -259,7 +304,17 @@
       state.cloudDays = res.data.days || state.cloudDays;
       state.cloudKeyStats = res.data.keyStats || state.cloudKeyStats;
       if (res.data.user) state.user = res.data.user;
-      showToast(`Synced ${guestDaysCount} local lesson(s) to your cloud account.`);
+
+      state.guestStore.days = {};
+      state.guestStore.keyStats = {};
+      state.guestStore.totalMinutes = 0;
+      state.guestStore.streakDays = 0;
+      state.guestStore.lastPracticeDate = null;
+      saveGuestStore(state.guestStore);
+
+      if (guestDaysCount > 0) {
+        showToast(`Synced ${guestDaysCount} local lesson(s) to your cloud account.`);
+      }
     }
   }
 
@@ -313,10 +368,21 @@
         }
         return;
       }
+
+      if (res.status === 401) {
+        state.authGeneration += 1;
+        state.authenticated = false;
+        state.user = null;
+        renderAccountBar();
+        showToast("Your session expired — progress saved locally. Sign in again to sync.");
+      } else {
+        showToast("Could not reach cloud sync — progress saved locally for now.");
+      }
     }
 
-    // Guest persistence in localStorage
-    const existing = state.guestStore.days[dayKey] || null;
+    // Guest / offline fallback persistence in localStorage
+    const cloudFallbackExisting = state.authenticated ? state.cloudDays[dayKey] : null;
+    const existing = state.guestStore.days[dayKey] || cloudFallbackExisting || null;
     const mergedStations = Array.from(
       new Set([...(existing ? existing.stationsCompleted || [] : []), ...(stationsCompleted || [])])
     ).sort((a, b) => a - b);
@@ -331,7 +397,7 @@
       : existingHabits;
 
     const lesson = getCurriculum().getLessonByKey(dayKey);
-    state.guestStore.days[dayKey] = {
+    const mergedRecord = {
       dayKey,
       weekNum: lesson.week,
       dayNum: lesson.day,
@@ -347,6 +413,15 @@
       completedAt: (existing && existing.completedAt) || (completed || mergedStations.length >= 3 ? new Date().toISOString() : null),
       updatedAt: new Date().toISOString()
     };
+
+    if (state.authenticated) {
+      state.cloudDays[dayKey] = mergedRecord;
+      if (keyStatsDelta) {
+        mergeClientKeyStats(state.cloudKeyStats, keyStatsDelta);
+      }
+    }
+
+    state.guestStore.days[dayKey] = mergedRecord;
 
     if (keyStatsDelta) {
       mergeClientKeyStats(state.guestStore.keyStats, keyStatsDelta);
@@ -454,16 +529,67 @@
   // --------------------------------------------------------------------------
   // LESSON LOADING & TYPING ENGINE
   // --------------------------------------------------------------------------
-  function getNextRecommendedDayKey() {
+  function isDayCompleted(rec) {
+    return Boolean(
+      rec &&
+        (rec.completedAt || (Array.isArray(rec.stationsCompleted) && rec.stationsCompleted.length >= 3))
+    );
+  }
+
+  function getResumeStationIndex(dayKey) {
+    const cur = getCurriculum();
+    const rec = getActiveDays()[dayKey];
+    if (!rec || isDayCompleted(rec)) return 0;
+    const doneSet = new Set(Array.isArray(rec.stationsCompleted) ? rec.stationsCompleted : []);
+    if (doneSet.size === 0) return 0;
+    const lesson = cur.getLessonByKey(dayKey);
+    const idx = lesson.stations.findIndex((st) => !doneSet.has(st.id));
+    return idx >= 0 ? idx : 0;
+  }
+
+  function getNextRecommendedPosition() {
     const cur = getCurriculum();
     const days = getActiveDays();
     for (let i = 0; i < cur.LESSONS.length; i += 1) {
       const l = cur.LESSONS[i];
-      if (!days[l.dayKey] || !days[l.dayKey].completedAt) {
-        return l.dayKey;
+      if (!isDayCompleted(days[l.dayKey])) {
+        return {
+          dayKey: l.dayKey,
+          stationIdx: getResumeStationIndex(l.dayKey)
+        };
       }
     }
-    return "W1-D1";
+    const lastLesson = cur.LESSONS[cur.LESSONS.length - 1];
+    return { dayKey: lastLesson ? lastLesson.dayKey : "W1-D1", stationIdx: 0 };
+  }
+
+  function getNextRecommendedDayKey() {
+    return getNextRecommendedPosition().dayKey;
+  }
+
+  function resumeToRecommendedLesson({ force = false } = {}) {
+    const pos = getNextRecommendedPosition();
+    const canAutoSwitch =
+      force || !state.lesson || (!state.userSelectedLesson && !state.startedAt && state.cursor === 0);
+
+    if (canAutoSwitch) {
+      state.userSelectedLesson = false;
+      const alreadyThere =
+        state.lesson &&
+        !state.lesson.isCustom &&
+        state.lesson.dayKey === pos.dayKey &&
+        state.stationIndex === pos.stationIdx;
+      if (!alreadyThere) {
+        loadLesson(pos.dayKey, pos.stationIdx);
+        return pos;
+      }
+    }
+
+    if (state.lesson) {
+      populateLessonSelectors();
+      renderStationTabs();
+    }
+    return pos;
   }
 
   function loadLesson(dayKeyOrObj, stationIdx = 0) {
@@ -567,7 +693,12 @@
     weekLessons.forEach((l) => {
       const opt = document.createElement("option");
       opt.value = l.dayKey;
-      const done = days[l.dayKey] && days[l.dayKey].completedAt ? " ✓" : "";
+      const rec = days[l.dayKey];
+      const done = isDayCompleted(rec)
+        ? " ✓"
+        : rec && Array.isArray(rec.stationsCompleted) && rec.stationsCompleted.length > 0
+          ? " …"
+          : "";
       opt.textContent = `Day ${l.day}: ${l.title}${done}`;
       daySel.appendChild(opt);
     });
@@ -626,6 +757,7 @@
       btn.type = "button";
       btn.textContent = st.label + (isDone ? " ✓" : "");
       btn.addEventListener("click", () => {
+        state.userSelectedLesson = true;
         loadStation(idx);
         closeOptionsModal();
       });
@@ -1026,7 +1158,7 @@
       stars: saved ? saved.stars || 0 : 0,
       habits,
       stationsCompleted: saved ? saved.stationsCompleted || [] : [],
-      completed: Boolean(saved && saved.completedAt)
+      completed: isDayCompleted(saved)
     });
   }
 
@@ -1043,7 +1175,7 @@
 
     cur.WEEKS.forEach((week) => {
       const weekLessons = cur.LESSONS.filter((l) => l.week === week.week);
-      const completedInWeek = weekLessons.filter((l) => days[l.dayKey] && days[l.dayKey].completedAt).length;
+      const completedInWeek = weekLessons.filter((l) => isDayCompleted(days[l.dayKey])).length;
 
       const card = el("div", "p-5 rounded-2xl glass-card space-y-4");
       const header = el("div", "flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3");
@@ -1069,7 +1201,9 @@
       const grid = el("div", "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3");
       weekLessons.forEach((l) => {
         const rec = days[l.dayKey];
-        const isDone = Boolean(rec && rec.completedAt);
+        const isDone = isDayCompleted(rec);
+        const stationsDoneCount = rec && Array.isArray(rec.stationsCompleted) ? rec.stationsCompleted.length : 0;
+        const isInProgress = !isDone && stationsDoneCount > 0;
         const isCurrent = state.lesson && state.lesson.dayKey === l.dayKey;
 
         const btn = el(
@@ -1100,11 +1234,22 @@
 
         const foot = el("div", "flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400 pt-1.5 border-t border-slate-200/70 dark:border-slate-800/80 w-full");
         foot.appendChild(el("span", "", rec ? `${rec.bestWpm} WPM · ${rec.bestAccuracy}%` : "3 stations"));
-        foot.appendChild(el("span", isDone ? "text-emerald-600 dark:text-emerald-400 font-semibold" : "", isDone ? "Completed" : "Not started"));
+        foot.appendChild(
+          el(
+            "span",
+            isDone
+              ? "text-emerald-600 dark:text-emerald-400 font-semibold"
+              : isInProgress
+                ? "text-amber-600 dark:text-amber-400 font-semibold"
+                : "",
+            isDone ? "Completed" : isInProgress ? `${stationsDoneCount}/3 stations` : "Not started"
+          )
+        );
 
         btn.append(top, mid, foot);
         btn.addEventListener("click", () => {
-          loadLesson(l.dayKey, 0);
+          state.userSelectedLesson = true;
+          loadLesson(l.dayKey, getResumeStationIndex(l.dayKey));
           switchTutorView("practice");
         });
         grid.appendChild(btn);
@@ -1124,7 +1269,7 @@
     const keyStats = getActiveKeyStats();
 
     const entries = Object.values(days);
-    const completedEntries = entries.filter((d) => d.completedAt);
+    const completedEntries = entries.filter((d) => isDayCompleted(d));
     const completedCount = completedEntries.length;
     const totalStars = entries.reduce((sum, d) => sum + (d.stars || 0), 0);
     const avgWpm =
@@ -1169,7 +1314,7 @@
           const cellBtn = el(
             "button",
             `w-full px-2 py-1.5 rounded-lg border text-[11px] font-mono transition ${
-              rec && rec.completedAt
+              isDayCompleted(rec)
                 ? "bg-emerald-500/10 border-emerald-500/35 text-emerald-700 dark:text-emerald-300"
                 : rec
                   ? "bg-amber-500/10 border-amber-500/35 text-amber-700 dark:text-amber-300"
@@ -1180,7 +1325,8 @@
           cellBtn.textContent = rec ? `${rec.bestWpm}w · ${rec.bestAccuracy}%` : "—";
           cellBtn.title = `Open ${dk}`;
           cellBtn.addEventListener("click", () => {
-            loadLesson(dk, 0);
+            state.userSelectedLesson = true;
+            loadLesson(dk, getResumeStationIndex(dk));
             switchTutorView("practice");
           });
           td.appendChild(cellBtn);
@@ -1372,7 +1518,8 @@
     }
 
     if (!state.lesson) {
-      loadLesson(getNextRecommendedDayKey(), 0);
+      const pos = getNextRecommendedPosition();
+      loadLesson(pos.dayKey, pos.stationIdx);
     }
 
     if (!state.authChecked) {
@@ -1568,13 +1715,15 @@
         method: "POST",
         body: JSON.stringify({ action: "logout" })
       });
+      state.authGeneration += 1;
       state.authenticated = false;
       state.user = null;
       state.cloudDays = {};
       state.cloudKeyStats = {};
+      state.userSelectedLesson = false;
+      applyPreferencesToUI();
       renderAccountBar();
-      populateLessonSelectors();
-      renderStationTabs();
+      resumeToRecommendedLesson({ force: true });
       renderActiveView();
       showToast("Signed out safely. You can continue anytime in Guest Mode.");
     });
@@ -1586,21 +1735,29 @@
 
     // Week / Day Jump & Quick Difficulty Skip
     document.getElementById("ttWeekSelect")?.addEventListener("change", (e) => {
+      state.userSelectedLesson = true;
       const wk = Number(e.target.value);
       loadLesson(`W${wk}-D1`, 0);
     });
     document.getElementById("ttDaySelect")?.addEventListener("change", (e) => {
-      loadLesson(e.target.value, 0);
+      state.userSelectedLesson = true;
+      loadLesson(e.target.value, getResumeStationIndex(e.target.value));
     });
     document.getElementById("ttPrevDayBtn")?.addEventListener("click", () => {
       const cur = getCurriculum();
       const idx = cur.getLessonIndex(state.lesson.dayKey);
-      if (idx > 0) loadLesson(cur.LESSONS[idx - 1].dayKey, 0);
+      if (idx > 0) {
+        state.userSelectedLesson = true;
+        loadLesson(cur.LESSONS[idx - 1].dayKey, 0);
+      }
     });
     document.getElementById("ttNextDayBtn")?.addEventListener("click", () => {
       const cur = getCurriculum();
       const idx = cur.getLessonIndex(state.lesson.dayKey);
-      if (idx < cur.LESSONS.length - 1) loadLesson(cur.LESSONS[idx + 1].dayKey, 0);
+      if (idx < cur.LESSONS.length - 1) {
+        state.userSelectedLesson = true;
+        loadLesson(cur.LESSONS[idx + 1].dayKey, 0);
+      }
     });
 
     // Tutor Controls: Retry, Next Section, Sound, Mode, Keyboard, Hints, Tip
@@ -1759,6 +1916,7 @@
     document.getElementById("ttPracticeWeakKeysBtn")?.addEventListener("click", (e) => {
       const chars = (e.currentTarget.dataset.weakChars || "").split("").filter(Boolean);
       if (chars.length === 0) return;
+      state.userSelectedLesson = true;
       const customLesson = getCurriculum().buildWeakKeysLesson(chars);
       loadLesson(customLesson, 0);
       switchTutorView("practice");
@@ -1825,18 +1983,20 @@
       btn.disabled = false;
 
       if (res.ok && res.data.authenticated) {
-        state.authenticated = true;
-        state.user = res.data.user;
-        await loadCloudProgress();
-        await syncGuestProgressToCloud();
-        applyPreferencesToUI();
-        renderAccountBar();
-        renderEntryGateIfNeeded();
-        populateLessonSelectors();
-        renderStationTabs();
-        renderActiveView();
+        const pos = await applyAuthenticatedSession({
+          user: res.data.user,
+          days: res.data.days,
+          keyStats: res.data.keyStats,
+          syncGuest: true,
+          forceResume: true
+        });
         closeAuthModal();
-        showToast(`Welcome back, ${state.user.displayName}!`);
+        const completedCount = Object.values(getActiveDays()).filter((d) => isDayCompleted(d)).length;
+        showToast(
+          completedCount > 0
+            ? `Welcome back, ${state.user.displayName}! Resuming ${pos.dayKey} · Station ${pos.stationIdx + 1} (${completedCount}/30 completed).`
+            : `Welcome back, ${state.user.displayName}!`
+        );
         return;
       }
 
@@ -1893,16 +2053,13 @@
       btn.disabled = false;
 
       if (res.ok && res.data.authenticated) {
-        state.authenticated = true;
-        state.user = res.data.user;
-        await loadCloudProgress();
-        await syncGuestProgressToCloud();
-        applyPreferencesToUI();
-        renderAccountBar();
-        renderEntryGateIfNeeded();
-        populateLessonSelectors();
-        renderStationTabs();
-        renderActiveView();
+        await applyAuthenticatedSession({
+          user: res.data.user,
+          days: res.data.days,
+          keyStats: res.data.keyStats,
+          syncGuest: true,
+          forceResume: true
+        });
         closeAuthModal();
         showToast("Email verified! Your progress is now safely synced.");
         return;
@@ -1969,15 +2126,20 @@
       btn.disabled = false;
 
       if (res.ok && res.data.authenticated) {
-        state.authenticated = true;
-        state.user = res.data.user;
-        await loadCloudProgress();
-        applyPreferencesToUI();
-        renderAccountBar();
-        renderEntryGateIfNeeded();
-        renderActiveView();
+        const pos = await applyAuthenticatedSession({
+          user: res.data.user,
+          days: res.data.days,
+          keyStats: res.data.keyStats,
+          syncGuest: true,
+          forceResume: true
+        });
         closeAuthModal();
-        showToast("Password updated and signed in!");
+        const completedCount = Object.values(getActiveDays()).filter((d) => isDayCompleted(d)).length;
+        showToast(
+          completedCount > 0
+            ? `Password updated! Resuming ${pos.dayKey} · Station ${pos.stationIdx + 1} (${completedCount}/30 completed).`
+            : "Password updated and signed in!"
+        );
         return;
       }
 

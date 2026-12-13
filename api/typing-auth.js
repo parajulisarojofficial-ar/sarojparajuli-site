@@ -37,6 +37,8 @@ const {
   sendVerificationCodeEmail
 } = require('./_lib/typing-mailer');
 
+const { fetchFullProgress } = require('./_lib/typing-progress-helpers');
+
 // Precomputed valid scrypt dummy hash to equalize login timing for non-existent users
 const DUMMY_SCRYPT_HASH =
   'scrypt$16384$8$1$0123456789abcdef0123456789abcdef$' +
@@ -54,6 +56,16 @@ function publicUser(user) {
     lastPracticeDate: user.last_practice_date || null,
     createdAt: user.created_at
   };
+}
+
+async function loadUserProgressPayload(supabase, user) {
+  try {
+    const full = await fetchFullProgress(supabase, user);
+    return { days: full.days, keyStats: full.keyStats };
+  } catch (err) {
+    console.error('[api/typing-auth loadUserProgressPayload]', err.message);
+    return null;
+  }
 }
 
 async function issueAndSendOtp(supabase, { email, displayName, purpose }) {
@@ -198,9 +210,11 @@ module.exports = async (req, res) => {
   if (req.method === 'GET') {
     try {
       const auth = await getAuthenticatedUser(supabase, req);
+      const progress = auth ? await loadUserProgressPayload(supabase, auth.user) : null;
       return res.status(200).json({
         authenticated: Boolean(auth),
         user: auth ? publicUser(auth.user) : null,
+        ...(progress ? { days: progress.days, keyStats: progress.keyStats } : {}),
         mailConfigured: isMailerConfigured(),
         fromEmail: getFromEmail()
       });
@@ -351,7 +365,7 @@ module.exports = async (req, res) => {
           updated_at: nowIso
         })
         .eq('email', email)
-        .select('id, email, display_name, is_verified, preferences, total_minutes, streak_days, last_practice_date, created_at')
+        .select('id, email, display_name, is_verified, preferences, key_stats, total_minutes, streak_days, last_practice_date, created_at')
         .maybeSingle();
 
       if (updErr || !user) {
@@ -359,11 +373,13 @@ module.exports = async (req, res) => {
       }
 
       await createSession(supabase, req, res, user.id);
+      const progress = await loadUserProgressPayload(supabase, user);
 
       return res.status(200).json({
         success: true,
         authenticated: true,
         user: publicUser(user),
+        ...(progress ? { days: progress.days, keyStats: progress.keyStats } : {}),
         message: 'Email verified! Your typing progress will now sync automatically.'
       });
     }
@@ -459,7 +475,7 @@ module.exports = async (req, res) => {
 
       const { data: user } = await supabase
         .from('typing_users')
-        .select('id, email, display_name, password_hash, is_verified, preferences, total_minutes, streak_days, last_practice_date, created_at')
+        .select('id, email, display_name, password_hash, is_verified, preferences, key_stats, total_minutes, streak_days, last_practice_date, created_at')
         .eq('email', email)
         .maybeSingle();
 
@@ -483,11 +499,13 @@ module.exports = async (req, res) => {
         .eq('id', user.id);
 
       await createSession(supabase, req, res, user.id);
+      const progress = await loadUserProgressPayload(supabase, user);
 
       return res.status(200).json({
         success: true,
         authenticated: true,
-        user: publicUser(user)
+        user: publicUser(user),
+        ...(progress ? { days: progress.days, keyStats: progress.keyStats } : {})
       });
     }
 
@@ -571,7 +589,7 @@ module.exports = async (req, res) => {
           updated_at: nowIso
         })
         .eq('email', email)
-        .select('id, email, display_name, is_verified, preferences, total_minutes, streak_days, last_practice_date, created_at')
+        .select('id, email, display_name, is_verified, preferences, key_stats, total_minutes, streak_days, last_practice_date, created_at')
         .maybeSingle();
 
       if (updErr || !user) {
@@ -581,11 +599,13 @@ module.exports = async (req, res) => {
       // Revoke all previous sessions after password change
       await supabase.from('typing_sessions').delete().eq('user_id', user.id);
       await createSession(supabase, req, res, user.id);
+      const progress = await loadUserProgressPayload(supabase, user);
 
       return res.status(200).json({
         success: true,
         authenticated: true,
         user: publicUser(user),
+        ...(progress ? { days: progress.days, keyStats: progress.keyStats } : {}),
         message: 'Password updated successfully! You are now signed in.'
       });
     }
